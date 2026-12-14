@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildConfirmationReminderEmail,
+  buildLedgerVoidedEmail,
+  buildSlotSuspendedEmail,
+} from "@/lib/email/templates";
+
+describe("email templates", () => {
+  it("genera recordatorio con botones de confirmar y cancelar y duración total", () => {
+    const mail = buildConfirmationReminderEmail({
+      studentName: "Franco <script>alert(1)</script>",
+      slotDate: "2026-12-15",
+      startTime: "09:00:00",
+      endTime: "10:30:00",
+      subjectsSummary: "Matemática, Física",
+      topic: "Derivadas",
+      confirmUrl: "http://localhost:3000/api/confirmaciones/tok?action=confirm",
+      cancelUrl: "http://localhost:3000/api/confirmaciones/tok?action=cancel",
+    });
+
+    expect(mail.subject).toContain("Matemática, Física");
+    expect(mail.subject).toContain("09:00–10:30");
+    expect(mail.html).toContain("Confirmo asistencia");
+    expect(mail.html).toContain("No puedo asistir");
+    expect(mail.html).toContain("1 h 30 min");
+    // Protección XSS en HTML
+    expect(mail.html).not.toContain("<script>");
+    expect(mail.html).toContain("&lt;script&gt;");
+    expect(mail.text).toContain("Derivadas");
+  });
+
+  it("genera aviso de suspensión incluyendo horarios alternativos y aclarando sin cargo", () => {
+    const mail = buildSlotSuspendedEmail({
+      studentName: "Lucas",
+      slotDate: "2026-12-16",
+      startTime: "15:00:00",
+      endTime: "16:00:00",
+      reason: "Feriado local",
+      alternativeSlots: [
+        { slotDate: "2026-12-17", startTime: "10:00:00", endTime: "11:00:00" },
+      ],
+      scheduleUrl: "http://localhost:3000/horarios",
+    });
+
+    expect(mail.subject).toContain("suspensión");
+    expect(mail.html).toContain("Feriado local");
+    expect(mail.html).toContain("10:00 a 11:00");
+    expect(mail.html).toContain("no genera ningún cargo");
+    expect(mail.text).toContain("http://localhost:3000/horarios");
+  });
+
+  it("genera aviso de anulación en cuenta corriente con monto y motivo", () => {
+    const mail = buildLedgerVoidedEmail({
+      studentName: "Sofía",
+      entryType: "payment",
+      amountFormatted: "$ 12.000",
+      originalNote: "Transferencia",
+      reason: "Pago duplicado por error",
+      accountUrl: "http://localhost:3000/mi-cuenta",
+    });
+
+    expect(mail.subject).toContain("cuenta corriente");
+    expect(mail.html).toContain("un pago registrado");
+    expect(mail.html).toContain("$ 12.000");
+    expect(mail.html).toContain("Pago duplicado por error");
+    expect(mail.text).toContain("http://localhost:3000/mi-cuenta");
+  });
+});

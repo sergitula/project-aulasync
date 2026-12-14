@@ -1,0 +1,591 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import {
+  LuArchive,
+  LuRotateCcw,
+  LuTrash2,
+  LuUserCheck,
+  LuUserPlus,
+} from "react-icons/lu";
+import type { Database } from "@/types/database.types";
+import {
+  createManualStudent,
+  deleteStudentByAdmin,
+  toggleStudentActiveByAdmin,
+  updateStudentByAdmin,
+  type StudentActionState,
+} from "./actions";
+
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+
+export interface StudentWithActivity {
+  profile: ProfileRow;
+  lastActivityIso: string;
+  daysInactive: number;
+  hasTaught: boolean;
+  hasLedger: boolean;
+  activeBookings: number;
+  totalBookings: number;
+  canHardDelete: boolean;
+}
+
+type StatusFilter = "active" | "inactive_30" | "archived" | "all";
+
+function formatInactivityText(item: StudentWithActivity): {
+  label: string;
+  tone: "ok" | "warn" | "archived";
+} {
+  if (!item.profile.is_active) {
+    return { label: "Dado de baja", tone: "archived" };
+  }
+  const days = item.daysInactive;
+  const durationText =
+    days === 0
+      ? "hoy"
+      : days === 1
+        ? "hace 1 día"
+        : days < 60
+          ? `hace ${days} días`
+          : `hace ${Math.floor(days / 30)} meses`;
+
+  if (!item.hasTaught && !item.hasLedger && item.totalBookings === 0) {
+    return {
+      label:
+        days === 0
+          ? "Sin clases aún (alta hoy)"
+          : `Sin clases desde su alta (${durationText})`,
+      tone: days >= 30 ? "warn" : "ok",
+    };
+  }
+
+  if (days >= 30) {
+    return {
+      label: `Sin actividad ${durationText}`,
+      tone: "warn",
+    };
+  }
+
+  return {
+    label:
+      days === 0 ? "Activo hoy" : `Última actividad ${durationText}`,
+    tone: "ok",
+  };
+}
+
+function EditStudentRow({
+  student,
+  onDone,
+}: {
+  student: ProfileRow;
+  onDone: () => void;
+}) {
+  const [state, formAction, isPending] = useActionState<
+    StudentActionState,
+    FormData
+  >(updateStudentByAdmin, {});
+
+  return (
+    <form
+      action={formAction}
+      className="w-full space-y-3 rounded-xl bg-slate-50 p-4"
+    >
+      <input type="hidden" name="id" value={student.id} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label className="block text-xs font-medium text-slate-600">
+            Nombre real
+          </label>
+          <input
+            name="first_name"
+            type="text"
+            required
+            defaultValue={student.first_name ?? ""}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-600">
+            Apellido
+          </label>
+          <input
+            name="last_name"
+            type="text"
+            required
+            defaultValue={student.last_name ?? ""}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-600">
+            WhatsApp
+          </label>
+          <input
+            name="whatsapp"
+            type="tel"
+            required
+            defaultValue={student.whatsapp ?? ""}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+          />
+        </div>
+      </div>
+
+      {state.error ? (
+        <p className="text-xs text-red-700">{state.error}</p>
+      ) : null}
+      {state.success ? (
+        <p className="text-xs text-[#0F766E]">{state.success}</p>
+      ) : null}
+
+      <div className="flex items-center gap-2">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+        >
+          {isPending ? "Guardando..." : "Guardar cambios"}
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+        >
+          Cerrar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function StudentRow({ item }: { item: StudentWithActivity }) {
+  const { profile: student } = item;
+  const [editing, setEditing] = useState(false);
+  const [confirmMode, setConfirmMode] = useState<
+    "delete" | "archive" | null
+  >(null);
+
+  const [delState, delAction, isDeleting] = useActionState<
+    StudentActionState,
+    FormData
+  >(deleteStudentByAdmin, {});
+  const [toggleState, toggleAction, isToggling] = useActionState<
+    StudentActionState,
+    FormData
+  >(toggleStudentActiveByAdmin, {});
+
+  const fullName =
+    student.first_name || student.last_name
+      ? `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim()
+      : "Sin nombre cargado";
+
+  const inactivity = formatInactivityText(item);
+
+  return (
+    <li className="px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-slate-900">
+              {fullName}
+            </span>
+            <span
+              className={
+                student.auth_user_id
+                  ? "rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-[#0F766E]"
+                  : "rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800"
+              }
+            >
+              {student.auth_user_id ? "Google" : "Manual"}
+            </span>
+            <span
+              className={
+                inactivity.tone === "archived"
+                  ? "rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                  : inactivity.tone === "warn"
+                    ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900"
+                    : "rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+              }
+            >
+              {inactivity.label}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            {student.email ?? "Sin correo registrado"}
+            {student.whatsapp ? ` · WhatsApp: ${student.whatsapp}` : ""}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEditing((v) => !v);
+              setConfirmMode(null);
+            }}
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {editing ? "Cerrar" : "Editar datos"}
+          </button>
+
+          {!student.is_active ? (
+            <form action={toggleAction}>
+              <input type="hidden" name="id" value={student.id} />
+              <input type="hidden" name="next_active" value="true" />
+              <button
+                type="submit"
+                disabled={isToggling}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+              >
+                <LuRotateCcw className="h-3.5 w-3.5" />
+                <span>{isToggling ? "Reactivando..." : "Reactivar"}</span>
+              </button>
+            </form>
+          ) : item.canHardDelete ? (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmMode((m) => (m === "delete" ? null : "delete"));
+                setEditing(false);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+            >
+              <LuTrash2 className="h-3.5 w-3.5" />
+              <span>Eliminar</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmMode((m) => (m === "archive" ? null : "archive"));
+                setEditing(false);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+            >
+              <LuArchive className="h-3.5 w-3.5" />
+              <span>Dar de baja</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {delState.error ? (
+        <p className="mt-2 text-xs text-red-700">{delState.error}</p>
+      ) : null}
+      {toggleState.error ? (
+        <p className="mt-2 text-xs text-red-700">{toggleState.error}</p>
+      ) : null}
+      {toggleState.success ? (
+        <p className="mt-2 text-xs text-[#0F766E]">{toggleState.success}</p>
+      ) : null}
+
+      {confirmMode === "delete" ? (
+        <form
+          action={delAction}
+          className="mt-3 space-y-2.5 rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-xs"
+        >
+          <input type="hidden" name="id" value={student.id} />
+          <p className="font-semibold text-red-900">
+            ¿Eliminar definitivamente a {fullName}?
+          </p>
+          <p className="text-red-800">
+            Este alumno no tiene clases dictadas ni movimientos en Cuenta
+            Corriente. Se borrará su ficha permanentemente
+            {item.activeBookings > 0
+              ? ` junto con ${item.activeBookings} reserva(s) pendiente(s)`
+              : ""}
+            .
+            {student.auth_user_id
+              ? " Si vuelve a iniciar sesión con Google en el futuro, ingresará como alumno nuevo."
+              : ""}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={isDeleting}
+              className="rounded-lg bg-red-700 px-3 py-1.5 font-medium text-white hover:bg-red-800 disabled:opacity-60"
+            >
+              {isDeleting ? "Eliminando..." : "Confirmar eliminación"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmMode(null)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {confirmMode === "archive" ? (
+        <form
+          action={toggleAction}
+          onSubmit={() => setConfirmMode(null)}
+          className="mt-3 space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs"
+        >
+          <input type="hidden" name="id" value={student.id} />
+          <input type="hidden" name="next_active" value="false" />
+          <p className="font-semibold text-amber-900">
+            ¿Dar de baja a {fullName}?
+          </p>
+          <p className="text-amber-800">
+            Como tiene historial de clases dictadas o pagos en Cuenta Corriente,
+            se archivará en lugar de borrarse para no alterar tus ganancias ni
+            los reportes Excel. Dejará de figurar en el padrón activo y en los
+            selectores de agenda, pero podrás reactivarlo cuando quieras.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={isToggling}
+              className="rounded-lg bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800 disabled:opacity-60"
+            >
+              {isToggling ? "Procesando..." : "Confirmar baja"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmMode(null)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {editing ? (
+        <div className="mt-3">
+          <EditStudentRow
+            student={student}
+            onDone={() => setEditing(false)}
+          />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+export function StudentsManager({
+  students,
+}: {
+  students: StudentWithActivity[];
+}) {
+  const [createState, createAction, isCreating] = useActionState<
+    StudentActionState,
+    FormData
+  >(createManualStudent, {});
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let inactive30 = 0;
+    let archived = 0;
+    for (const s of students) {
+      if (!s.profile.is_active) {
+        archived += 1;
+      } else {
+        active += 1;
+        if (s.daysInactive >= 30) inactive30 += 1;
+      }
+    }
+    return { active, inactive30, archived, all: students.length };
+  }, [students]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return students.filter((item) => {
+      if (statusFilter === "active" && !item.profile.is_active) return false;
+      if (
+        statusFilter === "inactive_30" &&
+        (!item.profile.is_active || item.daysInactive < 30)
+      ) {
+        return false;
+      }
+      if (statusFilter === "archived" && item.profile.is_active) return false;
+
+      if (!q) return true;
+      const full =
+        `${item.profile.first_name ?? ""} ${item.profile.last_name ?? ""}`.toLowerCase();
+      return (
+        full.includes(q) ||
+        (item.profile.email ?? "").toLowerCase().includes(q) ||
+        (item.profile.whatsapp ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [students, query, statusFilter]);
+
+  function pillCls(active: boolean) {
+    return active
+      ? "rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
+      : "rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
+  }
+
+  return (
+    <div className="space-y-8">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex items-center gap-2">
+          <LuUserPlus className="h-4.5 w-4.5 text-[#1E3A8A]" />
+          <h2 className="text-base font-semibold text-slate-900">
+            Alta manual de alumno (de imprevisto)
+          </h2>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Cargá un alumno sin requerir inicio de sesión previo. Si luego ingresa
+          con Google usando el mismo correo, su historial se vinculará
+          automáticamente.
+        </p>
+
+        <form action={createAction} className="mt-5 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                htmlFor="manual-first-name"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Nombre real
+              </label>
+              <input
+                id="manual-first-name"
+                name="first_name"
+                type="text"
+                required
+                placeholder="Ej. Lucas"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual-last-name"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Apellido
+              </label>
+              <input
+                id="manual-last-name"
+                name="last_name"
+                type="text"
+                required
+                placeholder="Ej. Gómez"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual-whatsapp"
+                className="block text-xs font-medium text-slate-700"
+              >
+                WhatsApp
+              </label>
+              <input
+                id="manual-whatsapp"
+                name="whatsapp"
+                type="tel"
+                required
+                placeholder="Ej. +54 9 383 4043809"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual-email"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Correo (opcional)
+              </label>
+              <input
+                id="manual-email"
+                name="email"
+                type="email"
+                placeholder="alumno@gmail.com"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          {createState.error ? (
+            <p role="alert" className="text-sm text-red-700">
+              {createState.error}
+            </p>
+          ) : null}
+          {createState.success ? (
+            <p role="status" className="text-sm text-[#0F766E]">
+              {createState.success}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={isCreating}
+            className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554] disabled:opacity-60"
+          >
+            {isCreating ? "Guardando..." : "Registrar alumno"}
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="space-y-3 border-b border-slate-200 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <LuUserCheck className="h-4.5 w-4.5 text-[#1E3A8A]" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Padrón de alumnos ({filtered.length})
+              </h2>
+            </div>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por nombre, correo o WhatsApp..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 sm:w-72"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setStatusFilter("active")}
+              className={pillCls(statusFilter === "active")}
+            >
+              Activos ({counts.active})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("inactive_30")}
+              className={pillCls(statusFilter === "inactive_30")}
+            >
+              Inactivos +30 días ({counts.inactive30})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("archived")}
+              className={pillCls(statusFilter === "archived")}
+            >
+              Dados de baja ({counts.archived})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className={pillCls(statusFilter === "all")}
+            >
+              Todos ({counts.all})
+            </button>
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="px-6 py-10 text-center text-sm text-slate-500">
+            No se encontraron alumnos con ese criterio.
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {filtered.map((item) => (
+              <StudentRow key={item.profile.id} item={item} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

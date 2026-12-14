@@ -1,0 +1,28 @@
+# admin-agenda-ux Specification
+
+## Purpose
+
+Definir las mejoras operativas del panel docente: conteo real de reservas por sesión única, Vista Tabla configurable con información del alumno y envío individual de recordatorio por correo desde el detalle de cada turno.
+
+## Requirements
+
+### Requirement: Conteo de reservas activas por sesión única en el panel docente
+El sistema SHALL mostrar en `/admin` la cantidad de sesiones activas únicas (`DISTINCT session_group_id` con estado `booked` o `confirmed`) en lugar de la suma de bloques individuales de 30 minutos.
+
+#### Scenario: Dos sesiones multi-bloque reflejan dos clases activas
+- **WHEN** existen dos sesiones activas (por ejemplo, una de 1 hora y otra de 30 minutos = 3 bloques en total)
+- **THEN** el indicador del panel docente muestra `2` clases activas
+
+### Requirement: Vista Tabla docente configurable con datos del alumno
+El sistema SHALL mostrar en la Vista Tabla de `/admin/horarios` el nombre del alumno inscripto en cada celda ocupada por defecto, y ofrecer controles para activar o desactivar los datos visibles en cada celda (Nombre, Materia, Grupo/Tema, Estado), persistiendo la preferencia en el navegador sin afectar jamás la privacidad de la grilla pública `/horarios`.
+
+#### Scenario: Docente personaliza los datos visibles en la tabla
+- **WHEN** el Administrador activa o desactiva opciones como Nombre, Materia o Estado en la Vista Tabla de `/admin/horarios`
+- **THEN** las celdas de la tabla actualizan al instante la información mostrada y conservan esa preferencia al recargar la página
+
+### Requirement: Envío individual de recordatorio por correo desde la agenda docente
+El sistema SHALL ofrecer un botón **"Enviar recordatorio"** junto a cada alumno/sesión activa dentro del detalle de un turno en `/admin/horarios` (disponible tanto en Vista Lista como al seleccionar una celda en Vista Tabla), enviando un único correo por la sesión completa (`session_group_id`) y registrando el envío en `notification_logs`.
+
+#### Scenario: Docente envía recordatorio a una única reserva desde la tabla
+- **WHEN** el Administrador selecciona una celda ocupada en la Vista Tabla de `/admin/horarios` y presiona "Enviar recordatorio" sobre una sesión específica
+- **THEN** el sistema envía únicamente el correo de confirmación de esa sesión completa al alumno correspondiente y marca `confirmation_sent_at`

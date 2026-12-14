@@ -1,0 +1,2422 @@
+"use client";
+
+import {
+  useActionState,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { Database } from "@/types/database.types";
+import {
+  addDaysIso,
+  DAY_OF_WEEK_LABELS,
+  formatDurationMinutes,
+  formatIsoDateLong,
+  formatTimeShort,
+  timeToMinutes,
+} from "@/lib/date-utils";
+import { formatCurrency } from "@/lib/format-currency";
+import {
+  addStudentToSlotByAdmin,
+  blockSlotByAdmin,
+  blockSlotsRangeByAdmin,
+  clearNotificationLogsByAdmin,
+  createScheduleTemplatesByRange,
+  createSingleSlot,
+  deleteEmptySlotsRangeByAdmin,
+  deleteScheduleTemplate,
+  deleteSingleEmptySlotByAdmin,
+  deleteTemplatesByDay,
+  forceDeleteSlotByAdmin,
+  generateSlotsFromTemplates,
+  markSessionNotTaughtByAdmin,
+  markSessionTaughtByAdmin,
+  sendSingleSessionReminderByAdmin,
+  triggerPendingConfirmationsByAdmin,
+  unblockSlotByAdmin,
+  updateAppSettings,
+  updateReminderSettingsByAdmin,
+  updateSlotCapacity,
+  type ScheduleActionState,
+} from "./actions";
+
+type SettingsRow = Database["public"]["Tables"]["app_settings"]["Row"];
+type TemplateRow = Database["public"]["Tables"]["schedule_templates"]["Row"];
+type SubjectRow = Database["public"]["Tables"]["subjects"]["Row"];
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+type NotificationLogRow =
+  Database["public"]["Tables"]["notification_logs"]["Row"];
+
+export interface AdminSlotBooking {
+  id: string;
+  session_group_id: string;
+  confirmation_sent_at: string | null;
+  status: Database["public"]["Enums"]["booking_status"];
+  group_code: string | null;
+  topic: string | null;
+  is_admin_exception: boolean;
+  student: {
+    id: string;
+    first_name: string | null;
+    last_name: string | null;
+    email: string | null;
+    whatsapp: string | null;
+  } | null;
+  subject: {
+    id: string;
+    name: string;
+  } | null;
+}
+
+export interface AdminSlotWithBookings {
+  id: string;
+  slot_date: string;
+  start_time: string;
+  end_time: string;
+  shift: Database["public"]["Enums"]["shift_period"];
+  capacity_mode: Database["public"]["Enums"]["capacity_mode"] | null;
+  max_mixed_capacity: number | null;
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  bookings: AdminSlotBooking[];
+}
+
+interface ScheduleAdminClientProps {
+  settings: SettingsRow;
+  templates: TemplateRow[];
+  slots: AdminSlotWithBookings[];
+  subjects: SubjectRow[];
+  students: ProfileRow[];
+  notificationLogs: NotificationLogRow[];
+  emailProvider: "resend" | "smtp" | null;
+  defaultBaseRate: number | null;
+  todayIso: string;
+  nowTimeShort: string;
+}
+
+interface TableDisplayCols {
+  name: boolean;
+  subject: boolean;
+  groupTopic: boolean;
+}
+
+const DEFAULT_TABLE_COLS: TableDisplayCols = {
+  name: true,
+  subject: false,
+  groupTopic: false,
+};
+
+const TABLE_COLS_STORAGE_KEY = "aulasync.adminTableCols";
+const DEFAULT_TABLE_COLS_JSON = JSON.stringify(DEFAULT_TABLE_COLS);
+const TABLE_COLS_EVENT = "aulasync:table-cols-change";
+
+function subscribeTableCols(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(TABLE_COLS_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(TABLE_COLS_EVENT, callback);
+  };
+}
+
+function getTableColsSnapshot(): string {
+  try {
+    return (
+      window.localStorage.getItem(TABLE_COLS_STORAGE_KEY) ??
+      DEFAULT_TABLE_COLS_JSON
+    );
+  } catch {
+    return DEFAULT_TABLE_COLS_JSON;
+  }
+}
+
+function getTableColsServerSnapshot(): string {
+  return DEFAULT_TABLE_COLS_JSON;
+}
+
+function shortStudentName(
+  student: AdminSlotBooking["student"]
+): string {
+  if (!student) return "Alumno";
+  const first = student.first_name?.trim() ?? "";
+  const lastInitial = student.last_name?.trim()?.[0] ?? "";
+  if (first && lastInitial) return `${first} ${lastInitial}.`;
+  if (first) return first;
+  return student.email?.split("@")[0] ?? "Alumno";
+}
+
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+function formatShortHeaderDate(isoDate: string): {
+  weekday: string;
+  dayMonth: string;
+} {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const weekday = new Intl.DateTimeFormat("es-AR", {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(dt);
+  const dayMonth = new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "UTC",
+  }).format(dt);
+  return { weekday, dayMonth };
+}
+
+function computeAdminDurationOptions(
+  startSlot: AdminSlotWithBookings,
+  daySlots: AdminSlotWithBookings[]
+) {
+  const startIndex = daySlots.findIndex((s) => s.id === startSlot.id);
+  if (startIndex === -1) return [];
+
+  const options: { slotIds: string[]; label: string }[] = [];
+  const collected: AdminSlotWithBookings[] = [];
+
+  for (let i = startIndex; i < daySlots.length && collected.length < 8; i++) {
+    const candidate = daySlots[i];
+    if (candidate.is_blocked) break;
+    if (
+      collected.length > 0 &&
+      candidate.start_time !== collected[collected.length - 1].end_time
+    ) {
+      break;
+    }
+    collected.push(candidate);
+    const totalMin =
+      timeToMinutes(candidate.end_time) - timeToMinutes(startSlot.start_time);
+    options.push({
+      slotIds: collected.map((c) => c.id),
+      label: `${formatDurationMinutes(totalMin)} (${formatTimeShort(startSlot.start_time)} – ${formatTimeShort(candidate.end_time)})`,
+    });
+  }
+
+  return options;
+}
+
+function BookingRowItem({
+  booking,
+  slot,
+  daySlots,
+  defaultBaseRate,
+  currency,
+}: {
+  booking: AdminSlotBooking;
+  slot: AdminSlotWithBookings;
+  daySlots: AdminSlotWithBookings[];
+  defaultBaseRate: number | null;
+  currency: string;
+}) {
+  const [showTaughtForm, setShowTaughtForm] = useState(false);
+  const [remState, remAction, isSendingRem] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(sendSingleSessionReminderByAdmin, {});
+  const [taughtState, taughtAction, isMarkingTaught] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(markSessionTaughtByAdmin, {});
+  const [notTaughtState, notTaughtAction, isMarkingNotTaught] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(markSessionNotTaughtByAdmin, {});
+
+  // Calcular todos los bloques activos de la sesión en este día
+  const sessionBlocks = daySlots
+    .flatMap((ds) =>
+      ds.bookings
+        .filter(
+          (b) =>
+            b.session_group_id === booking.session_group_id &&
+            (b.status === "booked" || b.status === "confirmed")
+        )
+        .map((b) => ({
+          bookingId: b.id,
+          startTime: ds.start_time,
+          endTime: ds.end_time,
+          minutes: timeToMinutes(ds.end_time) - timeToMinutes(ds.start_time),
+          subjectName: b.subject?.name ?? "Materia",
+        }))
+    )
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  const effectiveBlocks =
+    sessionBlocks.length > 0
+      ? sessionBlocks
+      : [
+          {
+            bookingId: booking.id,
+            startTime: slot.start_time,
+            endTime: slot.end_time,
+            minutes: timeToMinutes(slot.end_time) - timeToMinutes(slot.start_time),
+            subjectName: booking.subject?.name ?? "Materia",
+          },
+        ];
+
+  const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>(() =>
+    effectiveBlocks.map((b) => b.bookingId)
+  );
+  const [customAmount, setCustomAmount] = useState<string | null>(null);
+  const [customNote, setCustomNote] = useState<string | null>(null);
+
+  const selectedBlocks = effectiveBlocks.filter((b) =>
+    selectedBlockIds.includes(b.bookingId)
+  );
+  const totalSessionMinutes = effectiveBlocks.reduce(
+    (sum, b) => sum + b.minutes,
+    0
+  );
+  const selectedMinutes = selectedBlocks.reduce((sum, b) => sum + b.minutes, 0);
+  const isPartialSelection =
+    effectiveBlocks.length > 1 &&
+    selectedBlocks.length > 0 &&
+    selectedBlocks.length < effectiveBlocks.length;
+
+  const sessionStart = effectiveBlocks[0].startTime;
+  const sessionEnd = effectiveBlocks[effectiveBlocks.length - 1].endTime;
+  const taughtStart = selectedBlocks[0]?.startTime ?? sessionStart;
+  const taughtEnd =
+    selectedBlocks[selectedBlocks.length - 1]?.endTime ?? sessionEnd;
+
+  const suggestedAmount =
+    defaultBaseRate !== null && selectedMinutes > 0
+      ? String(Math.round(defaultBaseRate * (selectedMinutes / 60)))
+      : "";
+
+  const studentName = booking.student
+    ? `${booking.student.first_name ?? ""} ${booking.student.last_name ?? ""}`.trim() ||
+      booking.student.email ||
+      "Alumno"
+    : "Alumno";
+
+  const selectedSubjects = Array.from(
+    new Set(selectedBlocks.map((b) => b.subjectName))
+  ).join(", ");
+
+  const autoNote = isPartialSelection
+    ? `Clase de ${selectedSubjects || booking.subject?.name || "particular"} (${formatIsoDateLong(slot.slot_date)} · ${formatTimeShort(taughtStart)}–${formatTimeShort(taughtEnd)}, ${formatDurationMinutes(selectedMinutes)} de ${formatDurationMinutes(totalSessionMinutes)} reservadas)`
+    : `Clase de ${selectedSubjects || booking.subject?.name || "particular"} (${formatIsoDateLong(slot.slot_date)} · ${formatTimeShort(taughtStart)}–${formatTimeShort(taughtEnd)})`;
+
+  const displayAmount = customAmount ?? suggestedAmount;
+  const displayNote = customNote ?? autoNote;
+
+  function toggleBlock(blockId: string) {
+    setSelectedBlockIds((prev) =>
+      prev.includes(blockId)
+        ? prev.filter((id) => id !== blockId)
+        : [...prev, blockId]
+    );
+    setCustomAmount(null);
+    setCustomNote(null);
+  }
+
+  return (
+    <li className="space-y-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-slate-900">{studentName}</span>
+            <span className="text-slate-600">
+              {booking.subject?.name ?? "Materia"}
+            </span>
+            {booking.group_code ? (
+              <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] text-slate-700">
+                Grupo: {booking.group_code}
+              </span>
+            ) : null}
+            {booking.is_admin_exception ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
+                Excepción docente
+              </span>
+            ) : null}
+            <span className="font-medium text-[#0F766E]">
+              {booking.status === "confirmed" ? "Confirmado ✓" : "Reservado"}
+            </span>
+          </div>
+          {booking.topic ? (
+            <p className="text-slate-500">Tema: {booking.topic}</p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {booking.student?.email ? (
+            <form action={remAction}>
+              <input
+                type="hidden"
+                name="session_group_id"
+                value={booking.session_group_id}
+              />
+              <button
+                type="submit"
+                disabled={isSendingRem}
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+              >
+                {isSendingRem
+                  ? "Enviando..."
+                  : booking.confirmation_sent_at
+                    ? "Reenviar recordatorio"
+                    : "Enviar recordatorio"}
+              </button>
+            </form>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setShowTaughtForm((v) => !v)}
+            className="rounded-md bg-[#0F766E] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#0D5F59]"
+          >
+            Marcar Dictada
+          </button>
+
+          <form action={notTaughtAction}>
+            <input
+              type="hidden"
+              name="session_group_id"
+              value={booking.session_group_id}
+            />
+            <button
+              type="submit"
+              disabled={isMarkingNotTaught}
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-60"
+            >
+              No dictada
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {remState.error ? (
+        <p className="text-[11px] text-red-700">{remState.error}</p>
+      ) : null}
+      {remState.success ? (
+        <p className="text-[11px] text-[#0F766E]">{remState.success}</p>
+      ) : null}
+      {notTaughtState.error ? (
+        <p className="text-[11px] text-red-700">{notTaughtState.error}</p>
+      ) : null}
+      {notTaughtState.success ? (
+        <p className="text-[11px] text-[#0F766E]">{notTaughtState.success}</p>
+      ) : null}
+
+      {showTaughtForm ? (
+        <form
+          action={taughtAction}
+          className="mt-2 space-y-3 rounded-lg border border-teal-200 bg-white p-3"
+        >
+          <input
+            type="hidden"
+            name="session_group_id"
+            value={booking.session_group_id}
+          />
+          <input
+            type="hidden"
+            name="total_blocks"
+            value={effectiveBlocks.length}
+          />
+          {selectedBlockIds.map((id) => (
+            <input
+              key={id}
+              type="hidden"
+              name="taught_booking_ids"
+              value={id}
+            />
+          ))}
+
+          <p className="text-[11px] text-slate-600">
+            Reserva total:{" "}
+            <strong className="text-slate-900">
+              {formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)} (
+              {formatDurationMinutes(totalSessionMinutes)})
+            </strong>
+            {defaultBaseRate !== null
+              ? ` · Tarifa base: ${formatCurrency(defaultBaseRate, currency)}/h`
+              : " · Definí una tarifa base en Admin precios para precargar el monto"}
+          </p>
+
+          {effectiveBlocks.length > 1 ? (
+            <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <p className="text-[11px] font-medium text-slate-700">
+                Bloques efectivamente dictados ({selectedBlocks.length} de{" "}
+                {effectiveBlocks.length} ·{" "}
+                {formatDurationMinutes(selectedMinutes)}):
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {effectiveBlocks.map((blk) => {
+                  const checked = selectedBlockIds.includes(blk.bookingId);
+                  return (
+                    <label
+                      key={blk.bookingId}
+                      className={
+                        checked
+                          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-teal-300 bg-teal-50 px-2 py-1 text-[11px] font-medium text-teal-900"
+                          : "inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-500 line-through"
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleBlock(blk.bookingId)}
+                        className="rounded border-slate-300"
+                      />
+                      <span className="font-mono">
+                        {formatTimeShort(blk.startTime)}–
+                        {formatTimeShort(blk.endTime)}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {isPartialSelection ? (
+                <p className="text-[11px] text-amber-800">
+                  Los bloques destildados se marcarán automáticamente como{" "}
+                  <strong>No dictada</strong> (sin cargo) y liberarán su cupo si
+                  aún son futuros.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="grid gap-2 sm:grid-cols-3">
+            <div>
+              <label className="block text-[11px] font-medium text-slate-600">
+                Monto a cargar ({currency})
+              </label>
+              <input
+                name="amount"
+                type="number"
+                step="0.01"
+                min={0.01}
+                required
+                value={displayAmount}
+                onChange={(e) => setCustomAmount(e.target.value)}
+                placeholder="Ej. 15000"
+                className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-medium text-slate-600">
+                Detalle en cuenta corriente
+              </label>
+              <input
+                name="note"
+                type="text"
+                value={displayNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </div>
+          </div>
+          {taughtState.error ? (
+            <p className="text-[11px] text-red-700">{taughtState.error}</p>
+          ) : null}
+          {taughtState.success ? (
+            <p className="text-[11px] text-[#0F766E]">{taughtState.success}</p>
+          ) : null}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isMarkingTaught || selectedBlocks.length === 0}
+              className="rounded-md bg-[#0F766E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
+            >
+              {isMarkingTaught
+                ? "Guardando..."
+                : isPartialSelection
+                  ? `Confirmar dictada (${formatDurationMinutes(selectedMinutes)})`
+                  : "Confirmar clase dictada"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTaughtForm(false)}
+              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </li>
+  );
+}
+
+function AdminSlotCard({
+  slot,
+  daySlots,
+  settings,
+  subjects,
+  students,
+  defaultBaseRate,
+}: {
+  slot: AdminSlotWithBookings;
+  daySlots: AdminSlotWithBookings[];
+  settings: SettingsRow;
+  subjects: SubjectRow[];
+  students: ProfileRow[];
+  defaultBaseRate: number | null;
+}) {
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [showBlockForm, setShowBlockForm] = useState(false);
+  const [showCapacityForm, setShowCapacityForm] = useState(false);
+  const [showForceDelete, setShowForceDelete] = useState(false);
+
+  const [addState, addAction, isAdding] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(addStudentToSlotByAdmin, {});
+  const [blockState, blockAction, isBlocking] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(blockSlotByAdmin, {});
+  const [forceDelState, forceDelAction, isForceDeleting] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(forceDeleteSlotByAdmin, {});
+
+  const hasTaughtBooking = slot.bookings.some((b) => b.status === "taught");
+
+  const activeBookings = slot.bookings.filter(
+    (b) => b.status === "booked" || b.status === "confirmed"
+  );
+  const completedBookings = slot.bookings.filter(
+    (b) => b.status === "taught" || b.status === "not_taught"
+  );
+  const effectiveMode = slot.capacity_mode ?? settings.default_capacity_mode;
+  const effectiveMax =
+    effectiveMode === "strict"
+      ? 1
+      : (slot.max_mixed_capacity ?? settings.default_mixed_capacity);
+
+  const durationOptions = useMemo(
+    () => computeAdminDurationOptions(slot, daySlots),
+    [slot, daySlots]
+  );
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-sm font-semibold text-slate-900">
+              {formatTimeShort(slot.start_time)} – {formatTimeShort(slot.end_time)}
+            </span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+              {slot.shift === "morning" ? "Mañana" : "Tarde"}
+            </span>
+            {slot.is_blocked ? (
+              <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+                Bloqueado
+              </span>
+            ) : (
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#1E3A8A]">
+                {effectiveMode === "strict"
+                  ? "Modalidad Estricta"
+                  : `Modalidad Mixta (hasta ${effectiveMax})`}
+              </span>
+            )}
+          </div>
+          {slot.is_blocked && slot.blocked_reason ? (
+            <p className="text-xs text-red-700">Motivo: {slot.blocked_reason}</p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!slot.is_blocked ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddForm((v) => !v);
+                  setShowBlockForm(false);
+                  setShowCapacityForm(false);
+                }}
+                className="rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#172554]"
+              >
+                + Inscribir alumno
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCapacityForm((v) => !v);
+                  setShowAddForm(false);
+                  setShowBlockForm(false);
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cupo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBlockForm((v) => !v);
+                  setShowAddForm(false);
+                  setShowCapacityForm(false);
+                }}
+                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+              >
+                Bloquear
+              </button>
+            </>
+          ) : (
+            <form action={unblockSlotByAdmin}>
+              <input type="hidden" name="slot_id" value={slot.id} />
+              <button
+                type="submit"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Desbloquear turno
+              </button>
+            </form>
+          )}
+          {activeBookings.length === 0 && !hasTaughtBooking ? (
+            <form action={deleteSingleEmptySlotByAdmin}>
+              <input type="hidden" name="slot_id" value={slot.id} />
+              <button
+                type="submit"
+                title="Eliminar turno vacío"
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              >
+                Eliminar
+              </button>
+            </form>
+          ) : !hasTaughtBooking ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowForceDelete((v) => !v);
+                setShowAddForm(false);
+                setShowBlockForm(false);
+                setShowCapacityForm(false);
+              }}
+              className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+            >
+              Eliminar turno
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {activeBookings.length > 0 || completedBookings.length > 0 ? (
+        <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+          {activeBookings.map((b) => (
+            <BookingRowItem
+              key={b.id}
+              booking={b}
+              slot={slot}
+              daySlots={daySlots}
+              defaultBaseRate={defaultBaseRate}
+              currency={settings.currency}
+            />
+          ))}
+          {completedBookings.map((b) => {
+            const studentName = b.student
+              ? `${b.student.first_name ?? ""} ${b.student.last_name ?? ""}`.trim() ||
+                b.student.email ||
+                "Alumno"
+              : "Alumno";
+            const isTaught = b.status === "taught";
+            return (
+              <li
+                key={b.id}
+                className={
+                  isTaught
+                    ? "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs"
+                    : "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs"
+                }
+              >
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-slate-900">
+                      {studentName}
+                    </span>
+                    <span className="text-slate-700">
+                      {b.subject?.name ?? "Materia"}
+                    </span>
+                    {b.group_code ? (
+                      <span className="rounded bg-white/80 px-1.5 py-0.5 text-[11px] text-slate-700">
+                        Grupo: {b.group_code}
+                      </span>
+                    ) : null}
+                  </div>
+                  {b.topic ? (
+                    <p className="text-slate-600">Tema: {b.topic}</p>
+                  ) : null}
+                </div>
+                <span
+                  className={
+                    isTaught
+                      ? "rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-900"
+                      : "rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900"
+                  }
+                >
+                  {isTaught ? "Dictada $" : "No dictada"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-2.5 text-xs text-slate-500">Sin alumnos inscriptos.</p>
+      )}
+
+      {showAddForm ? (
+        <form
+          action={addAction}
+          className="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
+        >
+          <p className="text-xs font-semibold text-slate-800">
+            Incorporar alumno desde {formatTimeShort(slot.start_time)}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600">
+                Duración de la clase
+              </label>
+              <select
+                name="slot_ids"
+                required
+                defaultValue={durationOptions[0]?.slotIds.join(",") ?? slot.id}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                {durationOptions.map((opt) => (
+                  <option key={opt.slotIds.join(",")} value={opt.slotIds.join(",")}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600">
+                Alumno
+              </label>
+              <select
+                name="student_id"
+                required
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                <option value="">Seleccionar alumno...</option>
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {`${st.first_name ?? ""} ${st.last_name ?? ""}`.trim() ||
+                      st.email ||
+                      "Sin nombre"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600">
+                Materia
+              </label>
+              <select
+                name="subject_id"
+                required
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                <option value="">Seleccionar materia...</option>
+                {subjects.map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    {sub.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600">
+                Grupo / Curso (opcional)
+              </label>
+              <input
+                name="group_code"
+                type="text"
+                placeholder="Ej. 4°A"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-600">
+                Tema (opcional)
+              </label>
+              <input
+                name="topic"
+                type="text"
+                placeholder="Ej. Funciones cuadráticas"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              name="is_exception"
+              defaultChecked={activeBookings.length > 0}
+              className="rounded border-slate-300"
+            />
+            Agregar como excepción manual (alumno de imprevisto aunque la franja
+            esté ocupada o completa)
+          </label>
+
+          {addState.error ? (
+            <p className="text-xs text-red-700">{addState.error}</p>
+          ) : null}
+          {addState.success ? (
+            <p className="text-xs text-[#0F766E]">{addState.success}</p>
+          ) : null}
+
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isAdding}
+              className="rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+            >
+              {isAdding ? "Guardando..." : "Confirmar inscripción"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
+            >
+              Cerrar
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {showCapacityForm ? (
+        <form
+          action={async (fd) => {
+            await updateSlotCapacity(fd);
+            setShowCapacityForm(false);
+          }}
+          className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
+        >
+          <input type="hidden" name="slot_id" value={slot.id} />
+          <div>
+            <label className="block text-xs font-medium text-slate-600">
+              Modalidad de esta franja
+            </label>
+            <select
+              name="capacity_mode"
+              defaultValue={slot.capacity_mode ?? ""}
+              className="mt-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            >
+              <option value="">Heredar configuración global</option>
+              <option value="strict">Estricta (1 alumno o mismo grupo)</option>
+              <option value="mixed">Cupo mixto configurable</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600">
+              Cupo mixto máx.
+            </label>
+            <input
+              name="max_mixed_capacity"
+              type="number"
+              min={1}
+              max={20}
+              defaultValue={
+                slot.max_mixed_capacity ?? settings.default_mixed_capacity
+              }
+              className="mt-1 w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#172554]"
+          >
+            Guardar cupo
+          </button>
+        </form>
+      ) : null}
+
+      {showBlockForm ? (
+        <form
+          action={blockAction}
+          className="mt-3 space-y-2.5 rounded-lg border border-red-200 bg-red-50/60 p-3.5"
+        >
+          <input type="hidden" name="slot_id" value={slot.id} />
+          <p className="text-xs font-medium text-red-900">
+            Bloquear esta franja impedirá nuevas reservas
+            {activeBookings.length > 0
+              ? ` y cancelará las ${activeBookings.length} reserva(s) activa(s).`
+              : "."}
+          </p>
+          <input
+            name="blocked_reason"
+            type="text"
+            placeholder="Motivo opcional (ej. Feriado, compromiso personal)"
+            className="w-full rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+          />
+          {blockState.error ? (
+            <p className="text-xs text-red-700">{blockState.error}</p>
+          ) : null}
+          {blockState.success ? (
+            <p className="text-xs text-[#0F766E]">{blockState.success}</p>
+          ) : null}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isBlocking}
+              className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+            >
+              {isBlocking ? "Bloqueando..." : "Confirmar bloqueo"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowBlockForm(false)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {showForceDelete ? (
+        <form
+          action={forceDelAction}
+          className="mt-3 space-y-2.5 rounded-lg border-2 border-red-300 bg-red-50 p-3.5"
+        >
+          <input type="hidden" name="slot_id" value={slot.id} />
+          <p className="text-xs font-semibold text-red-900">
+            Advertencia: este turno tiene {activeBookings.length} alumno(s)
+            inscripto(s) activo(s).
+          </p>
+          <p className="text-xs leading-relaxed text-red-800">
+            Eliminar este turno borrará permanentemente las reservas pendientes
+            y <strong>NO enviará ningún correo de aviso</strong> a los alumnos
+            inscriptos. Si querés avisarles automáticamente con horarios
+            alternativos, usá el botón <strong>Bloquear</strong>.
+          </p>
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-red-900">
+            <input
+              type="checkbox"
+              name="confirm_skip_email"
+              required
+              className="rounded border-red-300"
+            />
+            Entiendo que se omitirá la notificación por correo y quiero eliminar
+            este turno de todas formas.
+          </label>
+          {forceDelState.error ? (
+            <p className="text-xs text-red-700">{forceDelState.error}</p>
+          ) : null}
+          {forceDelState.success ? (
+            <p className="text-xs text-[#0F766E]">{forceDelState.success}</p>
+          ) : null}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isForceDeleting}
+              className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+            >
+              {isForceDeleting
+                ? "Eliminando..."
+                : "Eliminar turno sin notificar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForceDelete(false)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+export function ScheduleAdminClient({
+  settings,
+  templates,
+  slots,
+  subjects,
+  students,
+  notificationLogs,
+  emailProvider,
+  defaultBaseRate,
+  todayIso,
+  nowTimeShort,
+}: ScheduleAdminClientProps) {
+  const [tab, setTab] = useState<
+    "agenda" | "templates" | "notifications" | "settings"
+  >("agenda");
+
+  const [settingsState, settingsAction, isSavingSettings] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(updateAppSettings, {});
+  const [tplState, tplAction, isAddingTpl] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(createScheduleTemplatesByRange, {});
+  const [genState, genAction, isGenerating] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(generateSlotsFromTemplates, {});
+  const [slotState, slotAction, isCreatingSlot] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(createSingleSlot, {});
+  const [rangeBlockState, rangeBlockAction, isBlockingRange] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(blockSlotsRangeByAdmin, {});
+  const [rangeDelState, rangeDelAction, isDeletingRange] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(deleteEmptySlotsRangeByAdmin, {});
+  const [remindState, remindAction, isSendingReminders] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(triggerPendingConfirmationsByAdmin, {});
+  const [remindCfgState, remindCfgAction, isSavingRemindCfg] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(updateReminderSettingsByAdmin, {});
+  const [reminderMode, setReminderMode] = useState<"automatic" | "manual">(
+    settings.reminder_dispatch_mode === "manual" ? "manual" : "automatic"
+  );
+  const [agendaView, setAgendaView] = useState<"list" | "table">("list");
+  const [showPastSlots, setShowPastSlots] = useState(false);
+  const [agendaWeekPage, setAgendaWeekPage] = useState(0);
+  const [selectedTableSlotId, setSelectedTableSlotId] = useState<string | null>(
+    null
+  );
+  const [confirmClearDay, setConfirmClearDay] = useState<number | null>(null);
+  const [confirmClearLogs, setConfirmClearLogs] = useState(false);
+  const tableColsRaw = useSyncExternalStore(
+    subscribeTableCols,
+    getTableColsSnapshot,
+    getTableColsServerSnapshot
+  );
+
+  let tableCols: TableDisplayCols = DEFAULT_TABLE_COLS;
+  try {
+    tableCols = {
+      ...DEFAULT_TABLE_COLS,
+      ...(JSON.parse(tableColsRaw) as Partial<TableDisplayCols>),
+    };
+  } catch {
+    tableCols = DEFAULT_TABLE_COLS;
+  }
+
+  function toggleTableCol(key: keyof TableDisplayCols) {
+    const next: TableDisplayCols = { ...tableCols, [key]: !tableCols[key] };
+    try {
+      window.localStorage.setItem(TABLE_COLS_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(TABLE_COLS_EVENT));
+    } catch {
+      // Ignorar
+    }
+  }
+  const [rangeDate, setRangeDate] = useState(todayIso);
+  const [rangeToDate, setRangeToDate] = useState(todayIso);
+  const [rangeStart, setRangeStart] = useState("15:00");
+  const [rangeEnd, setRangeEnd] = useState("18:00");
+  const [rangeReason, setRangeReason] = useState("");
+
+  const visibleSlots = useMemo(() => {
+    if (showPastSlots) return slots;
+    return slots.filter(
+      (s) =>
+        s.slot_date > todayIso ||
+        (s.slot_date === todayIso && s.end_time.slice(0, 5) > nowTimeShort)
+    );
+  }, [slots, showPastSlots, todayIso, nowTimeShort]);
+
+  const hiddenPastCount = slots.length - visibleSlots.length;
+
+  const groupedSlots = useMemo(() => {
+    return visibleSlots.reduce<Record<string, AdminSlotWithBookings[]>>(
+      (acc, slot) => {
+        if (!acc[slot.slot_date]) acc[slot.slot_date] = [];
+        acc[slot.slot_date].push(slot);
+        return acc;
+      },
+      {}
+    );
+  }, [visibleSlots]);
+
+  const allSlotDates = useMemo(
+    () => Object.keys(groupedSlots).sort(),
+    [groupedSlots]
+  );
+  const totalWeekPages = Math.max(1, Math.ceil(allSlotDates.length / 7));
+  const safeWeekPage = Math.min(agendaWeekPage, totalWeekPages - 1);
+  const tableDates = allSlotDates.slice(safeWeekPage * 7, safeWeekPage * 7 + 7);
+
+  const tableRows = useMemo(() => {
+    const map = new Map<string, { start: string; end: string }>();
+    for (const dateIso of tableDates) {
+      for (const s of groupedSlots[dateIso] ?? []) {
+        const key = `${s.start_time}-${s.end_time}`;
+        if (!map.has(key)) map.set(key, { start: s.start_time, end: s.end_time });
+      }
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[1].start.localeCompare(b[1].start))
+      .map(([key, val]) => ({ key, ...val }));
+  }, [tableDates, groupedSlots]);
+
+  let selectedTableSlotInfo: {
+    dateIso: string;
+    slot: AdminSlotWithBookings;
+    daySlots: AdminSlotWithBookings[];
+  } | null = null;
+  if (selectedTableSlotId) {
+    for (const [dateIso, daySlots] of Object.entries(groupedSlots)) {
+      const found = daySlots.find((s) => s.id === selectedTableSlotId);
+      if (found) {
+        selectedTableSlotInfo = { dateIso, slot: found, daySlots };
+        break;
+      }
+    }
+  }
+
+  const templatesByDay = useMemo(() => {
+    const map: Record<number, TemplateRow[]> = {};
+    for (const tpl of templates) {
+      if (!map[tpl.day_of_week]) map[tpl.day_of_week] = [];
+      map[tpl.day_of_week].push(tpl);
+    }
+    return map;
+  }, [templates]);
+
+  const tabButton = (
+    id: "agenda" | "templates" | "notifications" | "settings",
+    label: string
+  ) => (
+    <button
+      type="button"
+      onClick={() => setTab(id)}
+      className={
+        tab === id
+          ? "rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white"
+          : "rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      }
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap gap-2">
+        {tabButton("agenda", `Agenda de turnos (${slots.length})`)}
+        {tabButton("templates", `Plantilla semanal (${templates.length})`)}
+        {tabButton("notifications", "Notificaciones (Correo)")}
+        {tabButton("settings", "Configuración global")}
+      </div>
+
+      {/* TAB 1: AGENDA */}
+      {tab === "agenda" ? (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <h2 className="text-base font-semibold text-slate-900">
+              Agregar franja puntual
+            </h2>
+            <form
+              action={slotAction}
+              className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            >
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Fecha
+                </label>
+                <input
+                  name="slot_date"
+                  type="date"
+                  required
+                  defaultValue={todayIso}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Inicio
+                </label>
+                <input
+                  name="start_time"
+                  type="time"
+                  required
+                  defaultValue="09:00"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Fin
+                </label>
+                <input
+                  name="end_time"
+                  type="time"
+                  required
+                  defaultValue="09:30"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Turno
+                </label>
+                <select
+                  name="shift"
+                  defaultValue="morning"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="morning">Mañana</option>
+                  <option value="afternoon">Tarde</option>
+                </select>
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={isCreatingSlot}
+                  className="w-full rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+                >
+                  {isCreatingSlot ? "Creando..." : "Crear franja"}
+                </button>
+              </div>
+            </form>
+            {slotState.error ? (
+              <p className="mt-3 text-xs text-red-700">{slotState.error}</p>
+            ) : null}
+            {slotState.success ? (
+              <p className="mt-3 text-xs text-[#0F766E]">{slotState.success}</p>
+            ) : null}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Bloquear o eliminar turnos por rango
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Bloqueá varias horas de una vez (por ejemplo, toda la tarde) o
+                  eliminá turnos vacíos creados por error.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRangeStart("07:00");
+                    setRangeEnd("13:00");
+                  }}
+                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Toda la mañana
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRangeStart("13:00");
+                    setRangeEnd("22:00");
+                  }}
+                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Toda la tarde
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRangeStart("00:00");
+                    setRangeEnd("23:59");
+                  }}
+                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Todo el día
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Fecha desde
+                </label>
+                <input
+                  type="date"
+                  value={rangeDate}
+                  onChange={(e) => {
+                    setRangeDate(e.target.value);
+                    if (e.target.value > rangeToDate) {
+                      setRangeToDate(e.target.value);
+                    }
+                  }}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Fecha hasta (para eliminar)
+                </label>
+                <input
+                  type="date"
+                  value={rangeToDate}
+                  min={rangeDate}
+                  onChange={(e) => setRangeToDate(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Desde hora
+                </label>
+                <input
+                  type="time"
+                  value={rangeStart}
+                  onChange={(e) => setRangeStart(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Hasta hora
+                </label>
+                <input
+                  type="time"
+                  value={rangeEnd}
+                  onChange={(e) => setRangeEnd(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Motivo bloqueo (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={rangeReason}
+                  onChange={(e) => setRangeReason(e.target.value)}
+                  placeholder="Ej. Compromiso personal"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500">Atajos de rango de fechas:</span>
+              <button
+                type="button"
+                onClick={() => setRangeToDate(rangeDate)}
+                className="rounded border border-slate-200 px-2 py-0.5 text-slate-700 hover:bg-slate-50"
+              >
+                Solo 1 día
+              </button>
+              <button
+                type="button"
+                onClick={() => setRangeToDate(addDaysIso(rangeDate, 6))}
+                className="rounded border border-slate-200 px-2 py-0.5 text-slate-700 hover:bg-slate-50"
+              >
+                7 días
+              </button>
+              <button
+                type="button"
+                onClick={() => setRangeToDate(addDaysIso(rangeDate, 13))}
+                className="rounded border border-slate-200 px-2 py-0.5 text-slate-700 hover:bg-slate-50"
+              >
+                14 días
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <form action={rangeBlockAction}>
+                <input type="hidden" name="slot_date" value={rangeDate} />
+                <input type="hidden" name="start_time" value={rangeStart} />
+                <input type="hidden" name="end_time" value={rangeEnd} />
+                <input
+                  type="hidden"
+                  name="blocked_reason"
+                  value={rangeReason}
+                />
+                <button
+                  type="submit"
+                  disabled={isBlockingRange}
+                  className="rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+                >
+                  {isBlockingRange
+                    ? "Bloqueando rango..."
+                    : "Bloquear rango (fecha desde)"}
+                </button>
+              </form>
+
+              <form action={rangeDelAction}>
+                <input type="hidden" name="from_date" value={rangeDate} />
+                <input type="hidden" name="to_date" value={rangeToDate} />
+                <input type="hidden" name="start_time" value={rangeStart} />
+                <input type="hidden" name="end_time" value={rangeEnd} />
+                <button
+                  type="submit"
+                  disabled={isDeletingRange}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {isDeletingRange
+                    ? "Eliminando..."
+                    : "Eliminar turnos vacíos del rango"}
+                </button>
+              </form>
+            </div>
+
+            {rangeBlockState.error ? (
+              <p className="mt-3 text-xs text-red-700">
+                {rangeBlockState.error}
+              </p>
+            ) : null}
+            {rangeBlockState.success ? (
+              <p className="mt-3 text-xs text-[#0F766E]">
+                {rangeBlockState.success}
+              </p>
+            ) : null}
+            {rangeDelState.error ? (
+              <p className="mt-3 text-xs text-red-700">{rangeDelState.error}</p>
+            ) : null}
+            {rangeDelState.success ? (
+              <p className="mt-3 text-xs text-[#0F766E]">
+                {rangeDelState.success}
+              </p>
+            ) : null}
+          </section>
+
+          {Object.keys(groupedSlots).length === 0 ? (
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600">
+              <p>
+                No hay franjas futuras generadas para los próximos 21 días.
+                Configurá tu{" "}
+                <button
+                  type="button"
+                  onClick={() => setTab("templates")}
+                  className="font-semibold text-[#1E3A8A] hover:underline"
+                >
+                  Plantilla semanal
+                </button>{" "}
+                y generá tus turnos automáticamente, o creá una franja puntual
+                arriba.
+              </p>
+              {hiddenPastCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowPastSlots(true)}
+                  className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Mostrar {hiddenPastCount} turno(s) ya pasado(s)
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-xs text-slate-600">
+                    {agendaView === "table"
+                      ? "Tocá cualquier celda de la tabla para inscribir, marcar dictada, enviar recordatorio o bloquear."
+                      : "Mostrando franjas activas."}
+                  </p>
+                  {hiddenPastCount > 0 || showPastSlots ? (
+                    <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={showPastSlots}
+                        onChange={(e) => setShowPastSlots(e.target.checked)}
+                        className="rounded border-slate-300"
+                      />
+                      Mostrar turnos pasados
+                      {hiddenPastCount > 0 && !showPastSlots
+                        ? ` (${hiddenPastCount} ocultos)`
+                        : ""}
+                    </label>
+                  ) : null}
+                </div>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView("list")}
+                    className={
+                      agendaView === "list"
+                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                    }
+                  >
+                    Vista Lista
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView("table")}
+                    className={
+                      agendaView === "table"
+                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                    }
+                  >
+                    Vista Tabla
+                  </button>
+                </div>
+              </div>
+
+              {agendaView === "table" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="font-medium text-slate-600">
+                        Mostrar en celdas:
+                      </span>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={tableCols.name}
+                          onChange={() => toggleTableCol("name")}
+                          className="rounded border-slate-300"
+                        />
+                        Nombre
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={tableCols.subject}
+                          onChange={() => toggleTableCol("subject")}
+                          className="rounded border-slate-300"
+                        />
+                        Materia
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={tableCols.groupTopic}
+                          onChange={() => toggleTableCol("groupTopic")}
+                          className="rounded border-slate-300"
+                        />
+                        Grupo / Tema
+                      </label>
+                      <span className="text-[11px] text-slate-400">
+                        (El estado siempre se muestra)
+                      </span>
+                    </div>
+
+                    {totalWeekPages > 1 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {Array.from({ length: totalWeekPages }).map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setAgendaWeekPage(idx)}
+                            className={
+                              safeWeekPage === idx
+                                ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
+                                : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            }
+                          >
+                            Semana {idx + 1}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {selectedTableSlotInfo ? (
+                    <div className="space-y-2 rounded-2xl border border-[#1E3A8A]/30 bg-slate-50 p-4">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold capitalize text-[#1E3A8A]">
+                          {formatIsoDateLong(selectedTableSlotInfo.dateIso)}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTableSlotId(null)}
+                          className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                        >
+                          Cerrar detalle ×
+                        </button>
+                      </div>
+                      <AdminSlotCard
+                        key={selectedTableSlotInfo.slot.id}
+                        slot={selectedTableSlotInfo.slot}
+                        daySlots={selectedTableSlotInfo.daySlots}
+                        settings={settings}
+                        subjects={subjects}
+                        students={students}
+                        defaultBaseRate={defaultBaseRate}
+                      />
+                    </div>
+                  ) : null}
+
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+                    <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50">
+                          <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                            Horario
+                          </th>
+                          {tableDates.map((dateIso) => {
+                            const { weekday, dayMonth } =
+                              formatShortHeaderDate(dateIso);
+                            return (
+                              <th
+                                key={dateIso}
+                                className="px-2 py-3 text-center font-semibold text-slate-800"
+                              >
+                                <div className="capitalize">{weekday}</div>
+                                <div className="font-mono text-[11px] font-normal text-slate-500">
+                                  {dayMonth}
+                                </div>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {tableRows.map((row) => (
+                          <tr key={row.key} className="hover:bg-slate-50/40">
+                            <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700">
+                              {formatTimeShort(row.start)}–
+                              {formatTimeShort(row.end)}
+                            </td>
+                            {tableDates.map((dateIso) => {
+                              const cellSlot = (groupedSlots[dateIso] ?? []).find(
+                                (s) =>
+                                  s.start_time === row.start &&
+                                  s.end_time === row.end
+                              );
+
+                              if (!cellSlot) {
+                                return (
+                                  <td
+                                    key={dateIso}
+                                    className="px-2 py-2 text-center text-slate-300"
+                                  >
+                                    —
+                                  </td>
+                                );
+                              }
+
+                              const activeList = cellSlot.bookings.filter(
+                                (b) =>
+                                  b.status === "booked" ||
+                                  b.status === "confirmed"
+                              );
+                              const completedList = cellSlot.bookings.filter(
+                                (b) =>
+                                  b.status === "taught" ||
+                                  b.status === "not_taught"
+                              );
+                              const visibleList =
+                                activeList.length > 0
+                                  ? activeList
+                                  : completedList;
+                              const isSelected =
+                                selectedTableSlotId === cellSlot.id;
+
+                              let cellClasses =
+                                "bg-teal-50 text-[#0F766E] hover:bg-teal-100";
+                              const lines: string[] = [];
+
+                              if (cellSlot.is_blocked) {
+                                cellClasses =
+                                  "bg-red-50 text-red-700 hover:bg-red-100";
+                                lines.push("Bloqueado");
+                              } else if (visibleList.length > 0) {
+                                const first = visibleList[0];
+                                cellClasses =
+                                  activeList.length > 0
+                                    ? "bg-blue-50 text-[#1E3A8A] hover:bg-blue-100"
+                                    : first.status === "taught"
+                                      ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                                      : "bg-amber-50 text-amber-800 hover:bg-amber-100";
+
+                                const extra =
+                                  visibleList.length > 1
+                                    ? ` +${visibleList.length - 1}`
+                                    : "";
+
+                                if (tableCols.name) {
+                                  lines.push(
+                                    `${shortStudentName(first.student)}${extra}`
+                                  );
+                                }
+                                if (tableCols.subject && first.subject?.name) {
+                                  lines.push(first.subject.name);
+                                }
+                                if (
+                                  tableCols.groupTopic &&
+                                  (first.group_code || first.topic)
+                                ) {
+                                  lines.push(
+                                    first.group_code || first.topic || ""
+                                  );
+                                }
+                                // Estado siempre visible permanentemente
+                                lines.push(
+                                  first.status === "taught"
+                                    ? "Dictada $"
+                                    : first.status === "not_taught"
+                                      ? "No dictada"
+                                      : first.status === "confirmed"
+                                        ? "Confirmado ✓"
+                                        : "Reservado"
+                                );
+                              } else {
+                                lines.push("Libre");
+                              }
+
+                              if (isSelected) {
+                                cellClasses = "bg-[#1E3A8A] text-white";
+                              }
+
+                              return (
+                                <td
+                                  key={dateIso}
+                                  className="px-1.5 py-1.5 text-center align-top"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedTableSlotId(
+                                        isSelected ? null : cellSlot.id
+                                      )
+                                    }
+                                    className={`w-full rounded-md px-2 py-1 text-[11px] font-medium leading-tight transition-colors ${cellClasses}`}
+                                  >
+                                    {lines.map((line, i) => (
+                                      <div
+                                        key={i}
+                                        className={
+                                          i === 0
+                                            ? "truncate font-semibold"
+                                            : "truncate text-[10px] opacity-85"
+                                        }
+                                      >
+                                        {line}
+                                      </div>
+                                    ))}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {Object.entries(groupedSlots).map(([dateIso, daySlots]) => (
+                    <section key={dateIso} className="space-y-3">
+                      <h3 className="text-sm font-semibold capitalize text-slate-800">
+                        {formatIsoDateLong(dateIso)}
+                      </h3>
+                      <div className="grid gap-3">
+                        {daySlots.map((slot) => (
+                          <AdminSlotCard
+                            key={slot.id}
+                            slot={slot}
+                            daySlots={daySlots}
+                            settings={settings}
+                            subjects={subjects}
+                            students={students}
+                            defaultBaseRate={defaultBaseRate}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* TAB 2: PLANTILLA SEMANAL (CREADOR POR JORNADA) */}
+      {tab === "templates" ? (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <h2 className="text-base font-semibold text-slate-900">
+              Creador rápido por jornada
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Elegí los días, el rango horario (ej. 09:00 a 12:00) y la duración
+              base de cada bloque (30 min recomendado para permitir clases de 30
+              min, 1 h, 1 h 30 o 2 h).
+            </p>
+
+            <form action={tplAction} className="mt-5 space-y-5">
+              <div>
+                <span className="block text-xs font-medium text-slate-700">
+                  Días de la semana
+                </span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {WEEKDAY_ORDER.map((dayIdx) => (
+                    <label
+                      key={dayIdx}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-100"
+                    >
+                      <input
+                        type="checkbox"
+                        name="days"
+                        value={dayIdx}
+                        defaultChecked={dayIdx >= 1 && dayIdx <= 5}
+                        className="rounded border-slate-300"
+                      />
+                      <span>{DAY_OF_WEEK_LABELS[dayIdx]}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Desde
+                  </label>
+                  <input
+                    name="start_time"
+                    type="time"
+                    required
+                    defaultValue="09:00"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Hasta
+                  </label>
+                  <input
+                    name="end_time"
+                    type="time"
+                    required
+                    defaultValue="12:00"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Bloques de
+                  </label>
+                  <select
+                    name="block_minutes"
+                    defaultValue="30"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="30">30 minutos</option>
+                    <option value="45">45 minutos</option>
+                    <option value="60">60 minutos</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Turno
+                  </label>
+                  <select
+                    name="shift"
+                    defaultValue="morning"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="morning">Mañana</option>
+                    <option value="afternoon">Tarde</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Modalidad cupo
+                  </label>
+                  <select
+                    name="capacity_mode"
+                    defaultValue=""
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="">Heredar global</option>
+                    <option value="strict">Estricto</option>
+                    <option value="mixed">Mixto</option>
+                  </select>
+                </div>
+              </div>
+
+              {tplState.error ? (
+                <p className="text-xs text-red-700">{tplState.error}</p>
+              ) : null}
+              {tplState.success ? (
+                <p className="text-xs text-[#0F766E]">{tplState.success}</p>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={isAddingTpl}
+                className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+              >
+                {isAddingTpl
+                  ? "Creando bloques..."
+                  : "Agregar jornada a la plantilla"}
+              </button>
+            </form>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Generar turnos desde la plantilla
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Crea las franjas concretas para las próximas semanas omitiendo
+                  duplicados.
+                </p>
+              </div>
+              <form action={genAction} className="flex items-center gap-2">
+                <select
+                  name="weeks"
+                  defaultValue="2"
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="1">Próxima semana (7 días)</option>
+                  <option value="2">Próximas 2 semanas</option>
+                  <option value="4">Próximas 4 semanas</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={isGenerating}
+                  className="rounded-lg bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
+                >
+                  {isGenerating ? "Generando..." : "Generar franjas"}
+                </button>
+              </form>
+            </div>
+
+            {genState.error ? (
+              <p className="mt-3 text-xs text-red-700">{genState.error}</p>
+            ) : null}
+            {genState.success ? (
+              <p className="mt-3 text-xs text-[#0F766E]">{genState.success}</p>
+            ) : null}
+
+            {templates.length === 0 ? (
+              <p className="pt-6 text-center text-sm text-slate-500">
+                Aún no tenés bloques configurados en la plantilla semanal. Usá
+                el creador rápido de arriba para cargar tus jornadas.
+              </p>
+            ) : (
+              <div className="mt-5 space-y-5">
+                {WEEKDAY_ORDER.filter(
+                  (d) => (templatesByDay[d]?.length ?? 0) > 0
+                ).map((dayIdx) => {
+                  const dayTemplates = templatesByDay[dayIdx] ?? [];
+                  return (
+                    <div
+                      key={dayIdx}
+                      className="rounded-xl border border-slate-200 p-4"
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          {DAY_OF_WEEK_LABELS[dayIdx]} ({dayTemplates.length}{" "}
+                          bloques)
+                        </h3>
+                        {confirmClearDay === dayIdx ? (
+                          <div className="flex items-center gap-2">
+                            <form
+                              action={async (fd) => {
+                                await deleteTemplatesByDay(fd);
+                                setConfirmClearDay(null);
+                              }}
+                            >
+                              <input
+                                type="hidden"
+                                name="day_of_week"
+                                value={dayIdx}
+                              />
+                              <button
+                                type="submit"
+                                className="rounded bg-red-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-800"
+                              >
+                                Confirmar borrar día
+                              </button>
+                            </form>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearDay(null)}
+                              className="text-xs text-slate-500 hover:text-slate-800"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearDay(dayIdx)}
+                            className="text-xs font-medium text-red-700 hover:underline"
+                          >
+                            Limpiar día
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {dayTemplates.map((tpl) => (
+                          <form
+                            key={tpl.id}
+                            action={deleteScheduleTemplate}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs"
+                          >
+                            <input type="hidden" name="id" value={tpl.id} />
+                            <span className="font-mono text-slate-800">
+                              {formatTimeShort(tpl.start_time)}–
+                              {formatTimeShort(tpl.end_time)}
+                            </span>
+                            <span className="text-slate-500">
+                              ({tpl.shift === "morning" ? "M" : "T"})
+                            </span>
+                            <button
+                              type="submit"
+                              title="Quitar bloque"
+                              className="ml-1 text-slate-400 hover:text-red-700"
+                            >
+                              ×
+                            </button>
+                          </form>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {/* TAB 3: NOTIFICACIONES POR CORREO */}
+      {tab === "notifications" ? (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Notificaciones por correo electrónico
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Se envía <strong>1 solo correo por sesión completa</strong>{" "}
+                  (por ejemplo, si el alumno reservó 1 h 30 en 3 bloques, recibe
+                  un único correo con el horario total y los dos botones).
+                </p>
+              </div>
+              <span
+                className={
+                  emailProvider
+                    ? "rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-[#0F766E]"
+                    : "rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800"
+                }
+              >
+                {emailProvider === "resend"
+                  ? "Proveedor activo: Resend"
+                  : emailProvider === "smtp"
+                    ? "Proveedor activo: SMTP (Nodemailer)"
+                    : "Sin proveedor configurado en .env"}
+              </span>
+            </div>
+
+            <form
+              action={remindCfgAction}
+              className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3"
+            >
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Modo de envío de recordatorios
+                </label>
+                <select
+                  name="reminder_dispatch_mode"
+                  value={reminderMode}
+                  onChange={(e) =>
+                    setReminderMode(
+                      e.target.value === "manual" ? "manual" : "automatic"
+                    )
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="automatic">Automático (por intervalo)</option>
+                  <option value="manual">Manual (solo con botón)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Antelación antes de la clase (horas)
+                </label>
+                <input
+                  name="confirmation_lead_hours"
+                  type="number"
+                  step="0.5"
+                  min={0.5}
+                  max={48}
+                  defaultValue={Number(
+                    (settings.confirmation_lead_minutes / 60).toFixed(1)
+                  )}
+                  disabled={reminderMode === "manual"}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={isSavingRemindCfg}
+                  className="w-full rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+                >
+                  {isSavingRemindCfg ? "Guardando..." : "Guardar modo"}
+                </button>
+              </div>
+
+              {remindCfgState.error ? (
+                <p className="text-xs text-red-700 sm:col-span-3">
+                  {remindCfgState.error}
+                </p>
+              ) : null}
+              {remindCfgState.success ? (
+                <p className="text-xs text-[#0F766E] sm:col-span-3">
+                  {remindCfgState.success}
+                </p>
+              ) : null}
+            </form>
+
+            {!emailProvider ? (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-900">
+                Para enviar correos reales, agregá en tu archivo{" "}
+                <code className="font-mono font-semibold">.env</code> las
+                credenciales de <strong>Resend</strong> (
+                <code className="font-mono">RESEND_API_KEY</code> y{" "}
+                <code className="font-mono">EMAIL_FROM</code>) o de{" "}
+                <strong>SMTP / Gmail</strong> (
+                <code className="font-mono">
+                  SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
+                </code>
+                ) y reiniciá el servidor.
+              </div>
+            ) : null}
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              <form action={remindAction}>
+                <input type="hidden" name="ignore_window" value="false" />
+                <button
+                  type="submit"
+                  disabled={isSendingReminders}
+                  className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+                >
+                  {isSendingReminders
+                    ? "Procesando..."
+                    : "Enviar recordatorios en ventana ahora"}
+                </button>
+              </form>
+
+              <form action={remindAction}>
+                <input type="hidden" name="ignore_window" value="true" />
+                <button
+                  type="submit"
+                  disabled={isSendingReminders}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Enviar recordatorios de próximas 48 h (prueba manual)
+                </button>
+              </form>
+            </div>
+
+            {remindState.error ? (
+              <p className="mt-3 text-xs text-red-700">{remindState.error}</p>
+            ) : null}
+            {remindState.success ? (
+              <p className="mt-3 text-xs text-[#0F766E]">
+                {remindState.success}
+              </p>
+            ) : null}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+              <h3 className="text-base font-semibold text-slate-900">
+                Historial reciente de correos ({notificationLogs.length})
+              </h3>
+              {notificationLogs.length > 0 ? (
+                confirmClearLogs ? (
+                  <div className="flex items-center gap-2">
+                    <form
+                      action={async () => {
+                        await clearNotificationLogsByAdmin();
+                        setConfirmClearLogs(false);
+                      }}
+                    >
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
+                      >
+                        Confirmar limpieza
+                      </button>
+                    </form>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearLogs(false)}
+                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearLogs(true)}
+                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                  >
+                    Limpiar historial
+                  </button>
+                )
+              ) : null}
+            </div>
+            {notificationLogs.length === 0 ? (
+              <p className="px-6 py-10 text-center text-sm text-slate-500">
+                Todavía no se registraron envíos de correo electrónico.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {notificationLogs.map((log) => (
+                  <li
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-medium text-slate-900">
+                        {log.subject}
+                      </p>
+                      <p className="text-slate-500">
+                        Para: {log.recipient_email} ·{" "}
+                        {log.notification_type === "slot_suspended"
+                          ? "Suspensión de turno"
+                          : "Recordatorio de confirmación"}
+                      </p>
+                      {log.error_message ? (
+                        <p className="text-red-700">{log.error_message}</p>
+                      ) : null}
+                    </div>
+                    <span
+                      className={
+                        log.status === "sent"
+                          ? "rounded-full bg-teal-50 px-2.5 py-0.5 font-medium text-[#0F766E]"
+                          : log.status === "skipped_no_provider"
+                            ? "rounded-full bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800"
+                            : "rounded-full bg-red-50 px-2.5 py-0.5 font-medium text-red-700"
+                      }
+                    >
+                      {log.status === "sent"
+                        ? "Enviado"
+                        : log.status === "skipped_no_provider"
+                          ? "Sin proveedor"
+                          : "Error"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {/* TAB 4: CONFIGURACIÓN GLOBAL */}
+      {tab === "settings" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Regla de cupos y parámetros generales
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Estas reglas aplican por defecto a todas las franjas que no tengan
+            una modalidad personalizada.
+          </p>
+
+          <form action={settingsAction} className="mt-6 max-w-xl space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
+                Modalidad de cupo por defecto
+              </label>
+              <select
+                name="default_capacity_mode"
+                defaultValue={settings.default_capacity_mode}
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+              >
+                <option value="strict">
+                  Estricta (1 alumno o mismo grupo/materia/tema)
+                </option>
+                <option value="mixed">
+                  Mixta (varios alumnos simultáneos de distintas materias)
+                </option>
+              </select>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Cupo mixto por defecto
+                </label>
+                <input
+                  name="default_mixed_capacity"
+                  type="number"
+                  min={1}
+                  max={20}
+                  defaultValue={settings.default_mixed_capacity}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Antelación de confirmación (min)
+                </label>
+                <input
+                  name="confirmation_lead_minutes"
+                  type="number"
+                  min={15}
+                  max={1440}
+                  defaultValue={settings.confirmation_lead_minutes}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Zona horaria
+                </label>
+                <input
+                  name="timezone"
+                  type="text"
+                  defaultValue={settings.timezone}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Moneda
+                </label>
+                <input
+                  name="currency"
+                  type="text"
+                  defaultValue={settings.currency}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            {settingsState.error ? (
+              <p className="text-sm text-red-700">{settingsState.error}</p>
+            ) : null}
+            {settingsState.success ? (
+              <p className="text-sm text-[#0F766E]">{settingsState.success}</p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={isSavingSettings}
+              className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+            >
+              {isSavingSettings ? "Guardando..." : "Guardar configuración"}
+            </button>
+          </form>
+        </section>
+      ) : null}
+    </div>
+  );
+}

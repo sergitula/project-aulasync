@@ -1,0 +1,35 @@
+# ui-theme-and-navigation Specification
+
+## Purpose
+
+Definir el sistema de temas Oscuro (por defecto) y Claro, la barra de navegación simplificada con menú agrupado de Panel docente y avatar de Google, el uso de iconos consistentes, el filtro explícito por alumno en Cuenta Corriente, la terminología limpia (Estricta/Mixta) y la responsividad hasta `375px`.
+
+## Requirements
+
+### Requirement: Sistema de temas Oscuro por defecto y Claro intercambiable
+El sistema SHALL iniciar en **Modo Oscuro** por defecto (paleta oscura profunda con acento menta-esmeralda), ofrecer un interruptor accesible Sol/Luna para alternar entre Modo Oscuro y Modo Claro, y persistir la elección del usuario en `localStorage` sin parpadeo al recargar.
+
+#### Scenario: Usuario ingresa por primera vez y cambia a modo claro
+- **WHEN** un visitante abre la plataforma por primera vez y luego presiona el botón de cambio de tema en la barra superior
+- **THEN** la interfaz se renderiza inicialmente en Modo Oscuro, cambia instantáneamente a Modo Claro al presionar el botón y mantiene el Modo Claro al recargar
+
+### Requirement: Barra de navegación limpia con menú Panel docente y Avatar de Google
+El sistema SHALL agrupar las herramientas administrativas (*Resumen*, *Agenda*, *Cuenta corriente*, *Precios*, *Alumnos*, *Materias* y *Reportes*) dentro de un desplegable **`Panel docente`** (y menú móvil en pantallas pequeñas), y mostrar el avatar de Google del usuario autenticado (o sus iniciales) con un menú que muestre sus datos, acceso a `/perfil` y cierre de sesión.
+
+#### Scenario: Administrador navega entre secciones docentes y abre su menú de perfil
+- **WHEN** el Administrador abre el desplegable `Panel docente` o hace clic en su avatar de Google en la barra superior
+- **THEN** accede a todas las secciones administrativas sin saturar la barra superior y visualiza su perfil con enlaces a editar datos y cerrar sesión
+
+### Requirement: Terminología limpia, filtro puntual por alumno y responsividad 375px
+El sistema SHALL utilizar exclusivamente los nombres **Estricta** y **Mixta** (sin menciones a "Cambio de Chip"), ofrecer un selector explícito para filtrar movimientos por un alumno específico en `/admin/cuenta-corriente`, e implementar diseño responsivo con tablas desplazables y columna de horario fija compatible con pantallas desde `375px`.
+
+#### Scenario: Docente filtra el Libro Mayor por un alumno puntual
+- **WHEN** el Administrador selecciona un alumno específico en el filtro de `/admin/cuenta-corriente`
+- **THEN** el listado de movimientos muestra exclusivamente los cargos y pagos de ese alumno junto a su saldo individual
+
+### Requirement: Navegación confiable sin redirecciones obsoletas en caché
+El sistema SHALL desactivar el prefetch agresivo que cachea redirecciones de rutas autenticadas, invalidar la caché de layout al cerrar o cambiar de sesión, y gestionar los menús desplegables de la barra de navegación sin interferir con los clics sobre enlaces.
+
+#### Scenario: Usuario cambia de cuenta y navega por rutas privadas
+- **WHEN** un usuario cierra sesión con una cuenta (Admin o Alumno), inicia sesión con otra y hace clic en enlaces privados como `/mi-cuenta` o `/admin/cuenta-corriente`
+- **THEN** la aplicación navega directamente al destino solicitado en el primer clic sin redirecciones obsoletas ni necesidad de recargar la página

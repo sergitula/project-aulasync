@@ -1,0 +1,575 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import { formatCurrency } from "@/lib/format-currency";
+import {
+  clearEarningsResetByAdmin,
+  deleteLedgerEntryByAdmin,
+  recordPaymentByAdmin,
+  resetEarningsPeriodByAdmin,
+  type LedgerActionState,
+} from "./actions";
+
+export interface LedgerStudentItem {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  role: "student" | "admin";
+}
+
+export interface LedgerEntryItem {
+  id: string;
+  student_id: string;
+  entry_type: "charge" | "payment";
+  amount: number;
+  occurred_at: string;
+  note: string | null;
+}
+
+function formatDateTimeShort(isoTimestamp: string): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(isoTimestamp));
+}
+
+function studentDisplayName(s: LedgerStudentItem): string {
+  return (
+    `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim() ||
+    s.email ||
+    "Alumno sin nombre"
+  );
+}
+
+export function LedgerAdminClient({
+  students,
+  entries,
+  currency,
+  todayIso,
+  earningsResetAt,
+}: {
+  students: LedgerStudentItem[];
+  entries: LedgerEntryItem[];
+  currency: string;
+  todayIso: string;
+  earningsResetAt: string | null;
+}) {
+  const [state, formAction, isPending] = useActionState<
+    LedgerActionState,
+    FormData
+  >(recordPaymentByAdmin, {});
+  const [voidState, voidAction, isVoiding] = useActionState<
+    LedgerActionState,
+    FormData
+  >(deleteLedgerEntryByAdmin, {});
+  const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null);
+
+  const studentMap = useMemo(() => {
+    const map = new Map<string, LedgerStudentItem>();
+    for (const s of students) map.set(s.id, s);
+    return map;
+  }, [students]);
+
+  const balances = useMemo(() => {
+    const map = new Map<
+      string,
+      { charges: number; payments: number; balance: number }
+    >();
+    for (const s of students) {
+      map.set(s.id, { charges: 0, payments: 0, balance: 0 });
+    }
+    for (const e of entries) {
+      const current = map.get(e.student_id) ?? {
+        charges: 0,
+        payments: 0,
+        balance: 0,
+      };
+      if (e.entry_type === "charge") current.charges += Number(e.amount);
+      else current.payments += Number(e.amount);
+      current.balance = current.charges - current.payments;
+      map.set(e.student_id, current);
+    }
+    return students.map((s) => ({
+      student: s,
+      ...(map.get(s.id) ?? { charges: 0, payments: 0, balance: 0 }),
+    }));
+  }, [students, entries]);
+
+  const earnings = useMemo(() => {
+    const cutoffMs = earningsResetAt ? new Date(earningsResetAt).getTime() : 0;
+    let periodPayments = 0;
+    let periodCharges = 0;
+    for (const e of entries) {
+      if (new Date(e.occurred_at).getTime() >= cutoffMs) {
+        if (e.entry_type === "payment") periodPayments += Number(e.amount);
+        else periodCharges += Number(e.amount);
+      }
+    }
+    const totalPending = balances.reduce(
+      (sum, row) => sum + (row.balance > 0 ? row.balance : 0),
+      0
+    );
+    return { periodPayments, periodCharges, totalPending };
+  }, [entries, balances, earningsResetAt]);
+
+  const filteredEntries = useMemo(() => {
+    if (selectedStudentId === "all") return entries;
+    return entries.filter((e) => e.student_id === selectedStudentId);
+  }, [entries, selectedStudentId]);
+
+  return (
+    <div className="space-y-8">
+      {/* Panel de Ganancias con corte seguro */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Resumen de ganancias
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {earningsResetAt
+                ? `Contabilizando desde el ${formatDateTimeShort(earningsResetAt)}`
+                : "Mostrando acumulado histórico completo"}
+              {" · Resetear el período nunca altera los saldos ni el historial de tus alumnos."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {earningsResetAt ? (
+              <form action={clearEarningsResetByAdmin}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Ver desde el inicio
+                </button>
+              </form>
+            ) : null}
+
+            {confirmingReset ? (
+              <div className="flex items-center gap-2">
+                <form
+                  action={async () => {
+                    await resetEarningsPeriodByAdmin();
+                    setConfirmingReset(false);
+                  }}
+                >
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#172554]"
+                  >
+                    Confirmar reset a $0
+                  </button>
+                </form>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(false)}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Resetear ganancias
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-4">
+            <p className="text-xs font-medium text-[#0F766E]">
+              Ganancias cobradas (período)
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold text-[#0F766E]">
+              {formatCurrency(earnings.periodPayments, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-medium text-slate-600">
+              Clases dictadas (período)
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold text-slate-900">
+              {formatCurrency(earnings.periodCharges, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4">
+            <p className="text-xs font-medium text-amber-800">
+              Pendiente a cobrar (global hoy)
+            </p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold text-amber-900">
+              {formatCurrency(earnings.totalPending, currency)}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Formulario de pago flexible */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <h2 className="text-base font-semibold text-slate-900">
+          Registrar pago o abono flexible
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Admite señas, pagos parciales, totales o pagos adelantados (generando
+          saldo a favor automáticamente).
+        </p>
+
+        <form action={formAction} className="mt-5 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Alumno
+              </label>
+              <select
+                name="student_id"
+                required
+                defaultValue={
+                  selectedStudentId !== "all" ? selectedStudentId : ""
+                }
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="">Seleccionar alumno...</option>
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {studentDisplayName(st)}
+                    {st.role === "admin" ? " (Admin)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Fecha del pago
+              </label>
+              <input
+                name="occurred_date"
+                type="date"
+                required
+                defaultValue={todayIso}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Medio de pago
+              </label>
+              <select
+                name="payment_method"
+                defaultValue="transferencia"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="transferencia">Transferencia</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="ambos">Transferencia y Efectivo</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Monto ({currency})
+              </label>
+              <input
+                name="amount"
+                type="number"
+                step="0.01"
+                min={0.01}
+                required
+                placeholder="Ej. 15000"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700">
+                Nota aclaratoria (opcional)
+              </label>
+              <input
+                name="note"
+                type="text"
+                placeholder="Ej. Seña, mitad hoy"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          {state.error ? (
+            <p className="text-sm text-red-700">{state.error}</p>
+          ) : null}
+          {state.success ? (
+            <p className="text-sm text-[#0F766E]">{state.success}</p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={isPending}
+            className="rounded-lg bg-[#0F766E] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
+          >
+            {isPending ? "Registrando..." : "Registrar pago"}
+          </button>
+        </form>
+      </section>
+
+      {/* Saldos por alumno */}
+      <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+          <h2 className="text-base font-semibold text-slate-900">
+            Saldos por cuenta ({balances.length})
+          </h2>
+          {selectedStudentId !== "all" ? (
+            <button
+              type="button"
+              onClick={() => setSelectedStudentId("all")}
+              className="text-xs font-medium text-[#1E3A8A] hover:underline"
+            >
+              Ver movimientos de todos
+            </button>
+          ) : null}
+        </div>
+
+        {balances.length === 0 ? (
+          <p className="px-6 py-10 text-center text-sm text-slate-500">
+            No hay alumnos registrados todavía.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                  <th className="px-6 py-3">Alumno</th>
+                  <th className="px-4 py-3 text-right">Cargos (Dictadas)</th>
+                  <th className="px-4 py-3 text-right">Pagos</th>
+                  <th className="px-6 py-3 text-right">Saldo actual</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {balances.map((row) => {
+                  const isSelected = selectedStudentId === row.student.id;
+                  let badge = {
+                    text: "Al día",
+                    cls: "bg-teal-50 text-[#0F766E]",
+                  };
+                  if (row.balance > 0) {
+                    badge = {
+                      text: `Debe ${formatCurrency(row.balance, currency)}`,
+                      cls: "bg-amber-50 text-amber-800",
+                    };
+                  } else if (row.balance < 0) {
+                    badge = {
+                      text: `A favor ${formatCurrency(Math.abs(row.balance), currency)}`,
+                      cls: "bg-blue-50 text-[#1E3A8A]",
+                    };
+                  }
+
+                  return (
+                    <tr
+                      key={row.student.id}
+                      onClick={() =>
+                        setSelectedStudentId(
+                          isSelected ? "all" : row.student.id
+                        )
+                      }
+                      className={
+                        isSelected
+                          ? "cursor-pointer bg-blue-50/50"
+                          : "cursor-pointer hover:bg-slate-50"
+                      }
+                    >
+                      <td className="px-6 py-3.5 font-medium text-slate-900">
+                        <span className="inline-flex items-center gap-2">
+                          <span>{studentDisplayName(row.student)}</span>
+                          {row.student.role === "admin" ? (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              Admin
+                            </span>
+                          ) : null}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-700">
+                        {formatCurrency(row.charges, currency)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs text-[#0F766E]">
+                        {formatCurrency(row.payments, currency)}
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ${badge.cls}`}
+                        >
+                          {badge.text}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Movimientos cronológicos */}
+      <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Libro Mayor — Movimientos ({filteredEntries.length})
+            </h2>
+            {voidState.error ? (
+              <p className="mt-1.5 text-xs text-red-700">{voidState.error}</p>
+            ) : null}
+            {voidState.success ? (
+              <p className="mt-1.5 text-xs text-[#0F766E]">
+                {voidState.success}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <label
+              htmlFor="ledger-student-filter"
+              className="shrink-0 text-xs font-medium text-slate-600"
+            >
+              Filtrar alumno:
+            </label>
+            <select
+              id="ledger-student-filter"
+              value={selectedStudentId}
+              onChange={(e) => setSelectedStudentId(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 sm:w-56"
+            >
+              <option value="all">Todos los alumnos</option>
+              {students.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {studentDisplayName(st)}
+                  {st.role === "admin" ? " (Admin)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {filteredEntries.length === 0 ? (
+          <p className="px-6 py-10 text-center text-sm text-slate-500">
+            No hay movimientos registrados para este filtro. Los cargos se
+            generan al marcar una clase como &quot;Dictada&quot; desde la
+            Agenda.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {filteredEntries.map((entry) => {
+              const st = studentMap.get(entry.student_id);
+              const isCharge = entry.entry_type === "charge";
+              const isConfirmingVoid = voidingEntryId === entry.id;
+              return (
+                <li key={entry.id} className="space-y-3 px-6 py-3.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-slate-500">
+                          {formatDateTimeShort(entry.occurred_at)}
+                        </span>
+                        <span className="font-medium text-slate-900">
+                          {st ? studentDisplayName(st) : "Alumno"}
+                        </span>
+                        <span
+                          className={
+                            isCharge
+                              ? "rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                              : "rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-[#0F766E]"
+                          }
+                        >
+                          {isCharge ? "Clase dictada" : "Pago / Abono"}
+                        </span>
+                      </div>
+                      {entry.note ? (
+                        <p className="text-xs text-slate-500">{entry.note}</p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`font-mono text-sm font-semibold ${
+                          isCharge ? "text-slate-900" : "text-[#0F766E]"
+                        }`}
+                      >
+                        {isCharge ? "+" : "−"}
+                        {formatCurrency(Number(entry.amount), currency)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVoidingEntryId(isConfirmingVoid ? null : entry.id)
+                        }
+                        className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                      >
+                        {isConfirmingVoid ? "Cerrar" : "Anular"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isConfirmingVoid ? (
+                    <form
+                      action={async (fd) => {
+                        await voidAction(fd);
+                        setVoidingEntryId(null);
+                      }}
+                      className="space-y-2.5 rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-xs"
+                    >
+                      <input type="hidden" name="id" value={entry.id} />
+                      <p className="font-semibold text-red-900">
+                        ¿Confirmás anular este movimiento de{" "}
+                        {formatCurrency(Number(entry.amount), currency)}?
+                      </p>
+                      <input
+                        name="reason"
+                        type="text"
+                        placeholder="Motivo opcional (ej. Error de carga, pago duplicado)"
+                        className="w-full rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                      />
+                      {st?.email ? (
+                        <label className="flex cursor-pointer items-center gap-2 text-red-900">
+                          <input
+                            type="checkbox"
+                            name="notify_student"
+                            defaultChecked={!isCharge}
+                            className="rounded border-red-300"
+                          />
+                          Notificar por correo a {st.email} sobre esta anulación
+                        </label>
+                      ) : null}
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={isVoiding}
+                          className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
+                        >
+                          {isVoiding ? "Anulando..." : "Confirmar anulación"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setVoidingEntryId(null)}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
