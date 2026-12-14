@@ -205,6 +205,10 @@ export async function updateAppSettings(
   return { success: "Configuración global guardada correctamente." };
 }
 
+function inferShiftFromMinutes(startMinutes: number): "morning" | "afternoon" {
+  return startMinutes < 13 * 60 ? "morning" : "afternoon";
+}
+
 export async function createScheduleTemplatesByRange(
   _prev: ScheduleActionState,
   formData: FormData
@@ -218,7 +222,6 @@ export async function createScheduleTemplatesByRange(
   const startTime = String(formData.get("start_time") ?? "");
   const endTime = String(formData.get("end_time") ?? "");
   const blockMinutes = Number(formData.get("block_minutes") ?? 30);
-  const shift = String(formData.get("shift") ?? "morning");
   const modeRaw = String(formData.get("capacity_mode") ?? "");
 
   if (validDays.length === 0) {
@@ -229,9 +232,6 @@ export async function createScheduleTemplatesByRange(
   }
   if (![30, 45, 60].includes(blockMinutes)) {
     return { error: "Elegí bloques base de 30, 45 o 60 minutos." };
-  }
-  if (shift !== "morning" && shift !== "afternoon") {
-    return { error: "Seleccioná turno mañana o tarde." };
   }
 
   const startMin = timeToMinutes(startTime);
@@ -264,7 +264,7 @@ export async function createScheduleTemplatesByRange(
         day_of_week: day,
         start_time: minutesToPgTime(cursor),
         end_time: minutesToPgTime(cursor + blockMinutes),
-        shift,
+        shift: inferShiftFromMinutes(cursor),
         capacity_mode: capacityMode,
         is_active: true,
       });
@@ -314,8 +314,19 @@ export async function generateSlotsFromTemplates(
   formData: FormData
 ): Promise<ScheduleActionState> {
   const { supabase } = await requireAdmin();
-  const weeks = Number(formData.get("weeks") ?? 2);
-  const totalDays = Math.min(Math.max(weeks, 1), 8) * 7;
+  const rawDays = formData.get("days");
+  const rawWeeks = formData.get("weeks");
+  const parsedDays =
+    rawDays !== null && String(rawDays).trim() !== ""
+      ? Math.round(Number(rawDays))
+      : Math.round(Number(rawWeeks ?? 2) * 7);
+
+  if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 60) {
+    return {
+      error: "Ingresá una cantidad de días válida entre 1 y 60.",
+    };
+  }
+  const totalDays = parsedDays;
 
   const { data: settings } = await supabase
     .from("app_settings")
@@ -386,8 +397,8 @@ export async function generateSlotsFromTemplates(
   return {
     success:
       count > 0
-        ? `Se generaron ${count} franjas nuevas para las próximas ${weeks} semanas.`
-        : "Todas las franjas para ese período ya estaban generadas.",
+        ? `Se generaron ${count} franjas nuevas para los próximos ${totalDays} día(s).`
+        : `Todas las franjas para los próximos ${totalDays} día(s) ya estaban generadas.`,
   };
 }
 
@@ -400,14 +411,12 @@ export async function createSingleSlot(
   const slotDate = String(formData.get("slot_date") ?? "");
   const startTime = String(formData.get("start_time") ?? "");
   const endTime = String(formData.get("end_time") ?? "");
-  const shift = String(formData.get("shift") ?? "morning");
 
   if (!slotDate || !startTime || !endTime || endTime <= startTime) {
     return { error: "Completá una fecha y rango horario válido." };
   }
-  if (shift !== "morning" && shift !== "afternoon") {
-    return { error: "Seleccioná turno mañana o tarde." };
-  }
+
+  const shift = inferShiftFromMinutes(timeToMinutes(startTime));
 
   const { error } = await supabase.from("schedule_slots").insert({
     slot_date: slotDate,

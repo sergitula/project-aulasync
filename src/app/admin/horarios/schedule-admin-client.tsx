@@ -1360,6 +1360,11 @@ export function ScheduleAdminClient({
   );
   const [confirmClearDay, setConfirmClearDay] = useState<number | null>(null);
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
+  const [singleStartTime, setSingleStartTime] = useState("09:00");
+  const [tplStartTime, setTplStartTime] = useState("09:00");
+  const [tplEndTime, setTplEndTime] = useState("12:00");
+  const [genDays, setGenDays] = useState<number>(14);
+  const [confirmGenerateOpen, setConfirmGenerateOpen] = useState(false);
   const tableColsRaw = useSyncExternalStore(
     subscribeTableCols,
     getTableColsSnapshot,
@@ -1515,7 +1520,8 @@ export function ScheduleAdminClient({
                   name="start_time"
                   type="time"
                   required
-                  defaultValue="09:00"
+                  value={singleStartTime}
+                  onChange={(e) => setSingleStartTime(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
               </div>
@@ -1533,16 +1539,18 @@ export function ScheduleAdminClient({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600">
-                  Turno
+                  Turno (automático 24h)
                 </label>
-                <select
-                  name="shift"
-                  defaultValue="morning"
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                >
-                  <option value="morning">Mañana</option>
-                  <option value="afternoon">Tarde</option>
-                </select>
+                <input
+                  type="text"
+                  disabled
+                  value={
+                    timeToMinutes(singleStartTime || "09:00") < 13 * 60
+                      ? "Mañana"
+                      : "Tarde"
+                  }
+                  className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600"
+                />
               </div>
               <div className="flex items-end">
                 <button
@@ -2218,7 +2226,8 @@ export function ScheduleAdminClient({
                     name="start_time"
                     type="time"
                     required
-                    defaultValue="09:00"
+                    value={tplStartTime}
+                    onChange={(e) => setTplStartTime(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                   />
                 </div>
@@ -2230,7 +2239,8 @@ export function ScheduleAdminClient({
                     name="end_time"
                     type="time"
                     required
-                    defaultValue="12:00"
+                    value={tplEndTime}
+                    onChange={(e) => setTplEndTime(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                   />
                 </div>
@@ -2250,16 +2260,26 @@ export function ScheduleAdminClient({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600">
-                    Turno
+                    Turno (automático 24h)
                   </label>
-                  <select
-                    name="shift"
-                    defaultValue="morning"
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                  >
-                    <option value="morning">Mañana</option>
-                    <option value="afternoon">Tarde</option>
-                  </select>
+                  {(() => {
+                    const sMin = timeToMinutes(tplStartTime || "09:00");
+                    const eMin = timeToMinutes(tplEndTime || "12:00");
+                    const label =
+                      sMin < 13 * 60 && eMin > 13 * 60
+                        ? "Mañana y Tarde"
+                        : sMin < 13 * 60
+                          ? "Mañana"
+                          : "Tarde";
+                    return (
+                      <input
+                        type="text"
+                        disabled
+                        value={label}
+                        className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600"
+                      />
+                    );
+                  })()}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600">
@@ -2297,34 +2317,69 @@ export function ScheduleAdminClient({
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   Generar turnos desde la plantilla
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Crea las franjas concretas para las próximas semanas omitiendo
-                  duplicados.
+                  Elegí la cantidad de días que querés publicar en tu agenda
+                  (omitirá automáticamente los turnos ya existentes).
                 </p>
+                {genDays >= 1 && genDays <= 60 ? (
+                  <p className="mt-1 text-xs font-medium text-[#0F766E]">
+                    Período: del {formatIsoDateLong(todayIso)} al{" "}
+                    {formatIsoDateLong(addDaysIso(todayIso, genDays - 1))}
+                  </p>
+                ) : null}
               </div>
-              <form action={genAction} className="flex items-center gap-2">
-                <select
-                  name="weeks"
-                  defaultValue="2"
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                >
-                  <option value="1">Próxima semana (7 días)</option>
-                  <option value="2">Próximas 2 semanas</option>
-                  <option value="4">Próximas 4 semanas</option>
-                </select>
-                <button
-                  type="submit"
-                  disabled={isGenerating}
-                  className="rounded-lg bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
-                >
-                  {isGenerating ? "Generando..." : "Generar franjas"}
-                </button>
-              </form>
+
+              <div className="flex flex-col items-start gap-2 sm:items-end">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={genDays}
+                      onChange={(e) =>
+                        setGenDays(
+                          Math.min(60, Math.max(0, Math.round(Number(e.target.value))))
+                        )
+                      }
+                      aria-label="Cantidad de días a generar"
+                      className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900"
+                    />
+                    <span className="text-xs font-medium text-slate-600">
+                      día(s)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isGenerating || genDays < 1 || genDays > 60}
+                    onClick={() => setConfirmGenerateOpen(true)}
+                    className="rounded-lg bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
+                  >
+                    {isGenerating ? "Generando..." : "Generar franjas"}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {[3, 7, 14, 30].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setGenDays(d)}
+                      className={
+                        genDays === d
+                          ? "rounded bg-[#1E3A8A] px-2 py-0.5 text-[11px] font-semibold text-white"
+                          : "rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-100"
+                      }
+                    >
+                      {d} días
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {genState.error ? (
@@ -2811,6 +2866,34 @@ export function ScheduleAdminClient({
       ) : null}
 
       {/* Modales reutilizables de confirmación en Agenda / Plantilla / Notificaciones */}
+      <ConfirmModal
+        open={confirmGenerateOpen}
+        title={`¿Generar franjas para los próximos ${genDays} día(s)?`}
+        description={
+          <>
+            Se crearán los turnos desde tu plantilla semanal desde el{" "}
+            <strong className="capitalize">
+              {formatIsoDateLong(todayIso)}
+            </strong>{" "}
+            hasta el{" "}
+            <strong className="capitalize">
+              {formatIsoDateLong(addDaysIso(todayIso, Math.max(0, genDays - 1)))}
+            </strong>
+            . Los horarios que ya existan en la agenda no se duplicarán.
+          </>
+        }
+        confirmLabel="Sí, generar franjas"
+        variant="primary"
+        isPending={isGenerating}
+        onCancel={() => setConfirmGenerateOpen(false)}
+        formAction={(fd) => {
+          setConfirmGenerateOpen(false);
+          genAction(fd);
+        }}
+      >
+        <input type="hidden" name="days" value={genDays} />
+      </ConfirmModal>
+
       <ConfirmModal
         open={confirmClearDay !== null}
         title={`¿Limpiar todos los bloques del ${
