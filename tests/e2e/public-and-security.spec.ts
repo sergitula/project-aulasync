@@ -25,11 +25,16 @@ test.describe("Flujo público, temas, privacidad y responsividad", () => {
     // Verificar que no aparezca terminología vieja
     await expect(page.locator("body")).not.toContainText(/Cambio de Chip/i);
 
-    // Alternar entre Vista Lista y Vista Tabla
+    // Alternar entre Vista Lista y Vista Tabla (admite grilla con turnos o estado vacío)
     const tableBtn = page.getByRole("button", { name: /Vista Tabla/i });
     if (await tableBtn.isVisible()) {
       await tableBtn.click();
-      await expect(page.locator("table")).toBeVisible();
+      await expect(
+        page
+          .locator("table")
+          .or(page.getByText(/No hay franjas horarias publicadas/i))
+          .first()
+      ).toBeVisible();
     }
 
     await page.goto("/precios");

@@ -453,6 +453,79 @@ export async function updateSlotCapacity(formData: FormData) {
   revalidatePath("/horarios");
 }
 
+export async function updateSlotsCapacityRangeByAdmin(
+  _prev: ScheduleActionState,
+  formData: FormData
+): Promise<ScheduleActionState> {
+  const { supabase } = await requireAdmin();
+  const fromDate = String(formData.get("from_date") ?? "");
+  const toDate = String(formData.get("to_date") ?? fromDate);
+  const startTime = String(formData.get("start_time") ?? "");
+  const endTime = String(formData.get("end_time") ?? "");
+  const modeRaw = String(formData.get("capacity_mode") ?? "");
+  const maxRaw = String(formData.get("max_mixed_capacity") ?? "");
+
+  if (!fromDate || !toDate) {
+    return { error: "Indicá un rango de fechas válido." };
+  }
+  if (toDate < fromDate) {
+    return {
+      error: "La fecha hasta debe ser igual o posterior a la fecha desde.",
+    };
+  }
+  if (startTime && endTime && endTime <= startTime) {
+    return { error: "La hora de fin debe ser posterior a la hora de inicio." };
+  }
+
+  const capacityMode =
+    modeRaw === "strict" || modeRaw === "mixed" ? modeRaw : null;
+  const maxMixed =
+    capacityMode === "mixed" && maxRaw
+      ? Math.min(20, Math.max(1, Math.round(Number(maxRaw))))
+      : null;
+
+  let query = supabase
+    .from("schedule_slots")
+    .update({
+      capacity_mode: capacityMode,
+      max_mixed_capacity: maxMixed,
+    })
+    .gte("slot_date", fromDate)
+    .lte("slot_date", toDate);
+
+  if (startTime) {
+    query = query.gte("start_time", startTime);
+  }
+  if (endTime) {
+    query = query.lte("end_time", endTime);
+  }
+
+  const { data: updated, error } = await query.select("id");
+
+  if (error) {
+    return { error: "No se pudo actualizar la modalidad de cupo en ese rango." };
+  }
+
+  const count = updated?.length ?? 0;
+  if (count === 0) {
+    return { error: "No se encontraron franjas dentro de ese rango." };
+  }
+
+  revalidatePath("/admin/horarios");
+  revalidatePath("/horarios");
+
+  const label =
+    capacityMode === "strict"
+      ? "Modalidad Estricta"
+      : capacityMode === "mixed"
+        ? `Modalidad Mixta (hasta ${maxMixed ?? 2})`
+        : "Heredar configuración global";
+
+  return {
+    success: `Se actualizó el cupo de ${count} franja(s) a ${label}.`,
+  };
+}
+
 export async function blockSlotByAdmin(
   _prev: ScheduleActionState,
   formData: FormData

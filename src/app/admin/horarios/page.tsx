@@ -110,16 +110,52 @@ async function AdminScheduleContent() {
       .limit(25),
     supabase
       .from("pricing_items")
-      .select("price_amount")
-      .eq("is_default_base_rate", true)
-      .maybeSingle(),
+      .select("id, title, item_type, price_amount, is_default_base_rate")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true }),
   ]);
 
   const slots = (slotsRes.data ?? []) as unknown as AdminSlotWithBookings[];
   const emailProvider = getActiveEmailProviderName();
-  const defaultBaseRate = baseRateRes.data?.price_amount
-    ? Number(baseRateRes.data.price_amount)
-    : null;
+  const pricingItems = (baseRateRes.data ?? []).map((item) => ({
+    id: item.id,
+    title: item.title,
+    item_type: item.item_type,
+    price_amount: Number(item.price_amount),
+    is_default_base_rate: item.is_default_base_rate,
+  }));
+  const explicitBase = pricingItems.find((p) => p.is_default_base_rate);
+  const fallbackBase = pricingItems.find((p) => p.item_type === "single_class");
+  const defaultBaseRate =
+    explicitBase?.price_amount ?? fallbackBase?.price_amount ?? null;
+
+  // Mapear monto efectivamente cobrado desde ledger_entries por session_group_id
+  const bookingToSession = new Map<string, string>();
+  for (const sl of slots) {
+    for (const bk of sl.bookings) {
+      if (bk.status === "taught") {
+        bookingToSession.set(bk.id, bk.session_group_id);
+      }
+    }
+  }
+  const taughtBookingIds = Array.from(bookingToSession.keys());
+  const chargeBySession: Record<string, number> = {};
+
+  if (taughtBookingIds.length > 0) {
+    const { data: charges } = await supabase
+      .from("ledger_entries")
+      .select("booking_id, amount")
+      .eq("entry_type", "charge")
+      .in("booking_id", taughtBookingIds);
+
+    for (const ch of charges ?? []) {
+      if (!ch.booking_id) continue;
+      const sessionId = bookingToSession.get(ch.booking_id);
+      if (sessionId) {
+        chargeBySession[sessionId] = Number(ch.amount);
+      }
+    }
+  }
 
   return (
     <>
@@ -145,6 +181,8 @@ async function AdminScheduleContent() {
           notificationLogs={logsRes.data ?? []}
           emailProvider={emailProvider}
           defaultBaseRate={defaultBaseRate}
+          pricingItems={pricingItems}
+          chargeBySession={chargeBySession}
           todayIso={todayIso}
           nowTimeShort={nowTimeShort}
         />

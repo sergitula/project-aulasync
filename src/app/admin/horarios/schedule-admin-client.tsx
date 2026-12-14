@@ -40,6 +40,7 @@ import {
   updateAppSettings,
   updateReminderSettingsByAdmin,
   updateSlotCapacity,
+  updateSlotsCapacityRangeByAdmin,
   type ScheduleActionState,
 } from "./actions";
 
@@ -84,6 +85,14 @@ export interface AdminSlotWithBookings {
   bookings: AdminSlotBooking[];
 }
 
+export interface AdminPricingQuickItem {
+  id: string;
+  title: string;
+  item_type: string;
+  price_amount: number;
+  is_default_base_rate: boolean;
+}
+
 interface ScheduleAdminClientProps {
   settings: SettingsRow;
   templates: TemplateRow[];
@@ -93,6 +102,8 @@ interface ScheduleAdminClientProps {
   notificationLogs: NotificationLogRow[];
   emailProvider: "resend" | "smtp" | null;
   defaultBaseRate: number | null;
+  pricingItems: AdminPricingQuickItem[];
+  chargeBySession: Record<string, number>;
   todayIso: string;
   nowTimeShort: string;
 }
@@ -204,12 +215,14 @@ function BookingRowItem({
   slot,
   daySlots,
   defaultBaseRate,
+  pricingItems,
   currency,
 }: {
   booking: AdminSlotBooking;
   slot: AdminSlotWithBookings;
   daySlots: AdminSlotWithBookings[];
   defaultBaseRate: number | null;
+  pricingItems: AdminPricingQuickItem[];
   currency: string;
 }) {
   const [showTaughtForm, setShowTaughtForm] = useState(false);
@@ -329,6 +342,10 @@ function BookingRowItem({
             <span className="font-semibold text-slate-900">{studentName}</span>
             <span className="text-slate-600">
               {booking.subject?.name ?? "Materia"}
+            </span>
+            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+              {formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)} ·{" "}
+              {formatDurationMinutes(totalSessionMinutes)}
             </span>
             {booking.group_code ? (
               <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] text-slate-700">
@@ -450,6 +467,33 @@ function BookingRowItem({
                   aún son futuros.
                 </p>
               ) : null}
+            </div>
+          ) : null}
+
+          {pricingItems.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">
+                Tarifas rápidas:
+              </span>
+              {pricingItems.map((item) => {
+                const calculated =
+                  item.item_type === "pack"
+                    ? Math.round(item.price_amount)
+                    : Math.round(item.price_amount * (selectedMinutes / 60));
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setCustomAmount(String(calculated));
+                      setTaughtValidationError(null);
+                    }}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:border-teal-300 hover:bg-teal-50"
+                  >
+                    {item.title} ({formatCurrency(calculated, currency)})
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 
@@ -651,6 +695,8 @@ function AdminSlotCard({
   subjects,
   students,
   defaultBaseRate,
+  pricingItems,
+  chargeBySession,
 }: {
   slot: AdminSlotWithBookings;
   daySlots: AdminSlotWithBookings[];
@@ -658,6 +704,8 @@ function AdminSlotCard({
   subjects: SubjectRow[];
   students: ProfileRow[];
   defaultBaseRate: number | null;
+  pricingItems: AdminPricingQuickItem[];
+  chargeBySession: Record<string, number>;
 }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [showBlockForm, setShowBlockForm] = useState(false);
@@ -818,6 +866,7 @@ function AdminSlotCard({
               slot={slot}
               daySlots={daySlots}
               defaultBaseRate={defaultBaseRate}
+              pricingItems={pricingItems}
               currency={settings.currency}
             />
           ))}
@@ -828,6 +877,21 @@ function AdminSlotCard({
                 "Alumno"
               : "Alumno";
             const isTaught = b.status === "taught";
+            const sameStatusSlots = daySlots.filter((ds) =>
+              ds.bookings.some(
+                (item) =>
+                  item.session_group_id === b.session_group_id &&
+                  item.status === b.status
+              )
+            );
+            const compStart = sameStatusSlots[0]?.start_time ?? slot.start_time;
+            const compEnd =
+              sameStatusSlots[sameStatusSlots.length - 1]?.end_time ??
+              slot.end_time;
+            const compMinutes =
+              timeToMinutes(compEnd) - timeToMinutes(compStart);
+            const chargedAmount = chargeBySession[b.session_group_id];
+
             return (
               <li
                 key={b.id}
@@ -845,6 +909,10 @@ function AdminSlotCard({
                     <span className="text-slate-700">
                       {b.subject?.name ?? "Materia"}
                     </span>
+                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                      {formatTimeShort(compStart)}–{formatTimeShort(compEnd)} ·{" "}
+                      {formatDurationMinutes(compMinutes)}
+                    </span>
                     {b.group_code ? (
                       <span className="rounded bg-white/80 px-1.5 py-0.5 text-[11px] text-slate-700">
                         Grupo: {b.group_code}
@@ -859,11 +927,15 @@ function AdminSlotCard({
                   <span
                     className={
                       isTaught
-                        ? "rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-900"
+                        ? "rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono font-semibold text-emerald-900"
                         : "rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900"
                     }
                   >
-                    {isTaught ? "Dictada $" : "No dictada"}
+                    {isTaught
+                      ? chargedAmount !== undefined
+                        ? `Dictada · ${formatCurrency(chargedAmount, settings.currency)}`
+                        : "Dictada $"
+                      : "No dictada"}
                   </span>
                   <button
                     type="button"
@@ -1214,6 +1286,8 @@ export function ScheduleAdminClient({
   notificationLogs,
   emailProvider,
   defaultBaseRate,
+  pricingItems,
+  chargeBySession,
   todayIso,
   nowTimeShort,
 }: ScheduleAdminClientProps) {
@@ -1245,6 +1319,16 @@ export function ScheduleAdminClient({
     ScheduleActionState,
     FormData
   >(deleteEmptySlotsRangeByAdmin, {});
+  const [rangeCapState, rangeCapAction, isUpdatingRangeCap] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(updateSlotsCapacityRangeByAdmin, {});
+  const [rangeCapMode, setRangeCapMode] = useState<"" | "strict" | "mixed">(
+    "mixed"
+  );
+  const [rangeCapMax, setRangeCapMax] = useState<number>(
+    settings.default_mixed_capacity
+  );
   const [remindState, remindAction, isSendingReminders] = useActionState<
     ScheduleActionState,
     FormData
@@ -1482,11 +1566,11 @@ export function ScheduleAdminClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
-                  Bloquear o eliminar turnos por rango
+                  Acciones por rango (bloquear, cambiar cupo o eliminar)
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Bloqueá varias horas de una vez (por ejemplo, toda la tarde) o
-                  eliminá turnos vacíos creados por error.
+                  Bloqueá varias horas, cambiá el cupo (Estricta / Mixta) de
+                  todo un rango o eliminá turnos vacíos creados por error.
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1650,6 +1734,72 @@ export function ScheduleAdminClient({
                 </button>
               </form>
             </div>
+
+            <form
+              action={rangeCapAction}
+              className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+            >
+              <input type="hidden" name="from_date" value={rangeDate} />
+              <input type="hidden" name="to_date" value={rangeToDate} />
+              <input type="hidden" name="start_time" value={rangeStart} />
+              <input type="hidden" name="end_time" value={rangeEnd} />
+              <div>
+                <label className="block text-xs font-medium text-slate-600">
+                  Cambiar cupo del rango ({rangeDate} a {rangeToDate})
+                </label>
+                <select
+                  name="capacity_mode"
+                  value={rangeCapMode}
+                  onChange={(e) =>
+                    setRangeCapMode(
+                      e.target.value === "strict"
+                        ? "strict"
+                        : e.target.value === "mixed"
+                          ? "mixed"
+                          : ""
+                    )
+                  }
+                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+                >
+                  <option value="">Heredar configuración global</option>
+                  <option value="strict">Modalidad Estricta</option>
+                  <option value="mixed">Modalidad Mixta configurable</option>
+                </select>
+              </div>
+              {rangeCapMode === "mixed" ? (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Cupo máx.
+                  </label>
+                  <input
+                    name="max_mixed_capacity"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={rangeCapMax}
+                    onChange={(e) => setRangeCapMax(Number(e.target.value))}
+                    className="mt-1 w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+              ) : null}
+              <button
+                type="submit"
+                disabled={isUpdatingRangeCap}
+                className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+              >
+                {isUpdatingRangeCap ? "Aplicando..." : "Aplicar cupo al rango"}
+              </button>
+              {rangeCapState.error ? (
+                <p className="w-full text-xs text-red-700">
+                  {rangeCapState.error}
+                </p>
+              ) : null}
+              {rangeCapState.success ? (
+                <p className="w-full text-xs text-[#0F766E]">
+                  {rangeCapState.success}
+                </p>
+              ) : null}
+            </form>
 
             {rangeBlockState.error ? (
               <p className="mt-3 text-xs text-red-700">
@@ -1827,6 +1977,8 @@ export function ScheduleAdminClient({
                         subjects={subjects}
                         students={students}
                         defaultBaseRate={defaultBaseRate}
+                        pricingItems={pricingItems}
+                        chargeBySession={chargeBySession}
                       />
                     </div>
                   ) : null}
@@ -2006,6 +2158,8 @@ export function ScheduleAdminClient({
                             subjects={subjects}
                             students={students}
                             defaultBaseRate={defaultBaseRate}
+                            pricingItems={pricingItems}
+                            chargeBySession={chargeBySession}
                           />
                         ))}
                       </div>
