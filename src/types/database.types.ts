@@ -524,6 +524,10 @@ export type Database = {
         }
         Returns: string
       }
+      admin_revert_session_status: {
+        Args: { p_session_group_id: string }
+        Returns: number
+      }
       admin_set_default_base_rate: {
         Args: { p_pricing_item_id: string }
         Returns: boolean

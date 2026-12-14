@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import { formatCurrency } from "@/lib/format-currency";
 import {
@@ -156,7 +157,9 @@ export function PricingManager({
     FormData
   >(createPricingItem, {});
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState<PricingRow | null>(
+    null
+  );
 
   return (
     <div className="space-y-8">
@@ -363,39 +366,13 @@ export function PricingManager({
                       </button>
                     </form>
 
-                    {confirmDeleteId === item.id ? (
-                      <div className="flex items-center gap-1.5">
-                        <form
-                          action={async (fd) => {
-                            await deletePricingItemAction(fd);
-                            setConfirmDeleteId(null);
-                          }}
-                        >
-                          <input type="hidden" name="id" value={item.id} />
-                          <button
-                            type="submit"
-                            className="rounded-lg bg-red-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-800"
-                          >
-                            Confirmar
-                          </button>
-                        </form>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-600"
-                        >
-                          No
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(item.id)}
-                        className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                      >
-                        Eliminar
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteItem(item)}
+                      className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Eliminar
+                    </button>
                   </div>
                 </div>
 
@@ -410,6 +387,21 @@ export function PricingManager({
           </ul>
         )}
       </section>
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteItem)}
+        title={`¿Eliminar «${confirmDeleteItem?.title ?? ""}»?`}
+        description="Esta tarifa o promoción dejará de aparecer en la cartelera pública. Esta acción no modifica los cargos ya registrados en Cuenta Corriente."
+        confirmLabel="Eliminar tarifa"
+        variant="danger"
+        onCancel={() => setConfirmDeleteItem(null)}
+        formAction={async (fd) => {
+          await deletePricingItemAction(fd);
+          setConfirmDeleteItem(null);
+        }}
+      >
+        <input type="hidden" name="id" value={confirmDeleteItem?.id ?? ""} />
+      </ConfirmModal>
     </div>
   );
 }

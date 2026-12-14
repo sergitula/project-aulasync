@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { formatCurrency } from "@/lib/format-currency";
 import {
   clearEarningsResetByAdmin,
@@ -152,38 +153,13 @@ export function LedgerAdminClient({
               </form>
             ) : null}
 
-            {confirmingReset ? (
-              <div className="flex items-center gap-2">
-                <form
-                  action={async () => {
-                    await resetEarningsPeriodByAdmin();
-                    setConfirmingReset(false);
-                  }}
-                >
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#172554]"
-                  >
-                    Confirmar reset a $0
-                  </button>
-                </form>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingReset(false)}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600"
-                >
-                  Cancelar
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmingReset(true)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Resetear ganancias
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(true)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Resetear ganancias
+            </button>
           </div>
         </div>
 
@@ -468,7 +444,6 @@ export function LedgerAdminClient({
             {filteredEntries.map((entry) => {
               const st = studentMap.get(entry.student_id);
               const isCharge = entry.entry_type === "charge";
-              const isConfirmingVoid = voidingEntryId === entry.id;
               return (
                 <li key={entry.id} className="space-y-3 px-6 py-3.5 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -506,70 +481,104 @@ export function LedgerAdminClient({
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setVoidingEntryId(isConfirmingVoid ? null : entry.id)
-                        }
+                        onClick={() => setVoidingEntryId(entry.id)}
                         className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                       >
-                        {isConfirmingVoid ? "Cerrar" : "Anular"}
+                        Anular
                       </button>
                     </div>
                   </div>
-
-                  {isConfirmingVoid ? (
-                    <form
-                      action={async (fd) => {
-                        await voidAction(fd);
-                        setVoidingEntryId(null);
-                      }}
-                      className="space-y-2.5 rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-xs"
-                    >
-                      <input type="hidden" name="id" value={entry.id} />
-                      <p className="font-semibold text-red-900">
-                        ¿Confirmás anular este movimiento de{" "}
-                        {formatCurrency(Number(entry.amount), currency)}?
-                      </p>
-                      <input
-                        name="reason"
-                        type="text"
-                        placeholder="Motivo opcional (ej. Error de carga, pago duplicado)"
-                        className="w-full rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs text-slate-900"
-                      />
-                      {st?.email ? (
-                        <label className="flex cursor-pointer items-center gap-2 text-red-900">
-                          <input
-                            type="checkbox"
-                            name="notify_student"
-                            defaultChecked={!isCharge}
-                            className="rounded border-red-300"
-                          />
-                          Notificar por correo a {st.email} sobre esta anulación
-                        </label>
-                      ) : null}
-                      <div className="flex gap-2">
-                        <button
-                          type="submit"
-                          disabled={isVoiding}
-                          className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
-                        >
-                          {isVoiding ? "Anulando..." : "Confirmar anulación"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setVoidingEntryId(null)}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </form>
-                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
       </section>
+
+      <ConfirmModal
+        open={confirmingReset}
+        title="¿Resetear el contador de ganancias a $0?"
+        description="Esta acción inicia un nuevo período contable a partir de ahora. No borra ningún movimiento histórico, saldo de alumno ni reporte Excel, y podés volver a ver el total histórico en cualquier momento."
+        confirmLabel="Confirmar reset a $0"
+        variant="warning"
+        onCancel={() => setConfirmingReset(false)}
+        formAction={async () => {
+          await resetEarningsPeriodByAdmin();
+          setConfirmingReset(false);
+        }}
+      />
+
+      {(() => {
+        const voidEntry = voidingEntryId
+          ? entries.find((e) => e.id === voidingEntryId) ?? null
+          : null;
+        const voidStudent = voidEntry
+          ? studentMap.get(voidEntry.student_id)
+          : undefined;
+        const voidIsCharge = voidEntry?.entry_type === "charge";
+        return (
+          <ConfirmModal
+            open={Boolean(voidEntry)}
+            title={`¿Anular este movimiento de ${
+              voidEntry
+                ? formatCurrency(Number(voidEntry.amount), currency)
+                : ""
+            }?`}
+            description={
+              voidEntry ? (
+                <>
+                  Se eliminará{" "}
+                  <strong>
+                    {voidIsCharge ? "el cargo por clase" : "el pago registrado"}
+                  </strong>{" "}
+                  de{" "}
+                  <strong>
+                    {voidStudent ? studentDisplayName(voidStudent) : "Alumno"}
+                  </strong>{" "}
+                  y su saldo se recalculará automáticamente.
+                </>
+              ) : null
+            }
+            confirmLabel="Confirmar anulación"
+            variant="danger"
+            isPending={isVoiding}
+            onCancel={() => setVoidingEntryId(null)}
+            formAction={(fd) => {
+              setVoidingEntryId(null);
+              voidAction(fd);
+            }}
+          >
+            <input type="hidden" name="id" value={voidEntry?.id ?? ""} />
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Motivo opcional
+                </label>
+                <input
+                  name="reason"
+                  type="text"
+                  placeholder="Ej. Error de carga, pago duplicado"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-[#2A3547] dark:bg-[#0E131B] dark:text-white"
+                />
+              </div>
+              {voidStudent?.email ? (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    name="notify_student"
+                    defaultChecked={!voidIsCharge}
+                    className="rounded border-slate-300"
+                  />
+                  <span>
+                    Notificar por correo a {voidStudent.email} sobre esta
+                    anulación
+                  </span>
+                </label>
+              ) : null}
+            </div>
+          </ConfirmModal>
+        );
+      })()}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import {
   timeToMinutes,
 } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
-import { cancelOwnBookingSessionAction } from "./actions";
+import { CancelSessionButton } from "./cancel-session-button";
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
   booked: {
@@ -243,19 +243,18 @@ async function MyClassesContent() {
                         </p>
                       </div>
 
-                      <form action={cancelOwnBookingSessionAction}>
-                        <input
-                          type="hidden"
-                          name="session_group_id"
-                          value={session.sessionGroupId}
-                        />
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-red-200 px-3.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                        >
-                          Cancelar clase
-                        </button>
-                      </form>
+                      <CancelSessionButton
+                        sessionGroupId={session.sessionGroupId}
+                        summary={`${session.subjectName} (${
+                          session.slotDate
+                            ? formatIsoDateLong(session.slotDate)
+                            : "Fecha"
+                        }${
+                          session.startTime && session.endTime
+                            ? ` · ${formatTimeShort(session.startTime)}–${formatTimeShort(session.endTime)}`
+                            : ""
+                        })`}
+                      />
                     </div>
                   );
                 })}

@@ -88,17 +88,52 @@ export async function updateStudentByAdmin(
     return { error: firstError };
   }
 
+  // Verificar si el alumno está vinculado con Google para proteger el correo
+  const { data: existingProfile, error: fetchError } = await supabase
+    .from("profiles")
+    .select("auth_user_id")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (fetchError || !existingProfile) {
+    return { error: "No se encontró el alumno especificado." };
+  }
+
+  const updatePayload: {
+    first_name: string;
+    last_name: string;
+    whatsapp: string;
+    profile_completed: boolean;
+    email?: string | null;
+  } = {
+    first_name: validation.values.first_name,
+    last_name: validation.values.last_name,
+    whatsapp: validation.values.whatsapp,
+    profile_completed: true,
+  };
+
+  // Solo permitir editar correo cuando es alumno manual (sin auth_user_id)
+  if (!existingProfile.auth_user_id && formData.has("email")) {
+    const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
+    if (rawEmail && !EMAIL_PATTERN.test(rawEmail)) {
+      return {
+        error: "El correo electrónico ingresado no tiene un formato válido.",
+      };
+    }
+    updatePayload.email = rawEmail || null;
+  }
+
   const { error } = await supabase
     .from("profiles")
-    .update({
-      first_name: validation.values.first_name,
-      last_name: validation.values.last_name,
-      whatsapp: validation.values.whatsapp,
-      profile_completed: true,
-    })
+    .update(updatePayload)
     .eq("id", id);
 
   if (error) {
+    if (error.code === "23505") {
+      return {
+        error: "Ya existe otro alumno registrado con ese correo electrónico.",
+      };
+    }
     return { error: "No se pudieron guardar los cambios del alumno." };
   }
 

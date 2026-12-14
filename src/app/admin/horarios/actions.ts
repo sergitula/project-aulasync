@@ -1016,6 +1016,34 @@ export async function markSessionNotTaughtByAdmin(
   return { success: "Clase marcada como No dictada (sin cargo)." };
 }
 
+export async function revertSessionStatusByAdmin(
+  _prev: ScheduleActionState,
+  formData: FormData
+): Promise<ScheduleActionState> {
+  const { supabase } = await requireAdmin();
+  const sessionGroupId = String(formData.get("session_group_id") ?? "");
+  if (!sessionGroupId) return { error: "Sesión inválida." };
+
+  const { error } = await supabase.rpc("admin_revert_session_status", {
+    p_session_group_id: sessionGroupId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/horarios");
+  revalidatePath("/horarios");
+  revalidatePath("/admin/cuenta-corriente");
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/mis-clases");
+  revalidatePath("/admin");
+  return {
+    success:
+      "Estado revertido a Confirmado. Si había un cargo en Cuenta Corriente, fue eliminado automáticamente.",
+  };
+}
+
 export async function addStudentToSlotByAdmin(
   _prev: ScheduleActionState,
   formData: FormData

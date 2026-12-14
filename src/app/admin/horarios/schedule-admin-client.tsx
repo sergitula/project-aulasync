@@ -5,7 +5,9 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
+  useTransition,
 } from "react";
+import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import {
   addDaysIso,
@@ -31,6 +33,7 @@ import {
   generateSlotsFromTemplates,
   markSessionNotTaughtByAdmin,
   markSessionTaughtByAdmin,
+  revertSessionStatusByAdmin,
   sendSingleSessionReminderByAdmin,
   triggerPendingConfirmationsByAdmin,
   unblockSlotByAdmin,
@@ -210,6 +213,11 @@ function BookingRowItem({
   currency: string;
 }) {
   const [showTaughtForm, setShowTaughtForm] = useState(false);
+  const [confirmTaughtOpen, setConfirmTaughtOpen] = useState(false);
+  const [confirmNotTaughtOpen, setConfirmNotTaughtOpen] = useState(false);
+  const [taughtValidationError, setTaughtValidationError] = useState<
+    string | null
+  >(null);
   const [remState, remAction, isSendingRem] = useActionState<
     ScheduleActionState,
     FormData
@@ -370,20 +378,14 @@ function BookingRowItem({
             Marcar Dictada
           </button>
 
-          <form action={notTaughtAction}>
-            <input
-              type="hidden"
-              name="session_group_id"
-              value={booking.session_group_id}
-            />
-            <button
-              type="submit"
-              disabled={isMarkingNotTaught}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-60"
-            >
-              No dictada
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={() => setConfirmNotTaughtOpen(true)}
+            disabled={isMarkingNotTaught}
+            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-60"
+          >
+            No dictada
+          </button>
         </div>
       </div>
 
@@ -401,29 +403,7 @@ function BookingRowItem({
       ) : null}
 
       {showTaughtForm ? (
-        <form
-          action={taughtAction}
-          className="mt-2 space-y-3 rounded-lg border border-teal-200 bg-white p-3"
-        >
-          <input
-            type="hidden"
-            name="session_group_id"
-            value={booking.session_group_id}
-          />
-          <input
-            type="hidden"
-            name="total_blocks"
-            value={effectiveBlocks.length}
-          />
-          {selectedBlockIds.map((id) => (
-            <input
-              key={id}
-              type="hidden"
-              name="taught_booking_ids"
-              value={id}
-            />
-          ))}
-
+        <div className="mt-2 space-y-3 rounded-lg border border-teal-200 bg-white p-3">
           <p className="text-[11px] text-slate-600">
             Reserva total:{" "}
             <strong className="text-slate-900">
@@ -484,13 +464,15 @@ function BookingRowItem({
                 Monto a cargar ({currency})
               </label>
               <input
-                name="amount"
                 type="number"
                 step="0.01"
                 min={0.01}
                 required
                 value={displayAmount}
-                onChange={(e) => setCustomAmount(e.target.value)}
+                onChange={(e) => {
+                  setCustomAmount(e.target.value);
+                  setTaughtValidationError(null);
+                }}
                 placeholder="Ej. 15000"
                 className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
               />
@@ -500,7 +482,6 @@ function BookingRowItem({
                 Detalle en cuenta corriente
               </label>
               <input
-                name="note"
                 type="text"
                 value={displayNote}
                 onChange={(e) => setCustomNote(e.target.value)}
@@ -508,6 +489,9 @@ function BookingRowItem({
               />
             </div>
           </div>
+          {taughtValidationError ? (
+            <p className="text-[11px] text-red-700">{taughtValidationError}</p>
+          ) : null}
           {taughtState.error ? (
             <p className="text-[11px] text-red-700">{taughtState.error}</p>
           ) : null}
@@ -516,8 +500,19 @@ function BookingRowItem({
           ) : null}
           <div className="flex gap-2">
             <button
-              type="submit"
+              type="button"
               disabled={isMarkingTaught || selectedBlocks.length === 0}
+              onClick={() => {
+                const parsed = Number(displayAmount);
+                if (!Number.isFinite(parsed) || parsed <= 0) {
+                  setTaughtValidationError(
+                    "Ingresá un monto mayor a 0 antes de confirmar."
+                  );
+                  return;
+                }
+                setTaughtValidationError(null);
+                setConfirmTaughtOpen(true);
+              }}
               className="rounded-md bg-[#0F766E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
             >
               {isMarkingTaught
@@ -534,8 +529,87 @@ function BookingRowItem({
               Cancelar
             </button>
           </div>
-        </form>
+        </div>
       ) : null}
+
+      {/* Modal de confirmación para Marcar Dictada (con monto formateado destacado) */}
+      <ConfirmModal
+        open={confirmTaughtOpen}
+        title="¿Confirmar clase como Dictada?"
+        description={
+          <>
+            Se cargará el siguiente monto en la cuenta corriente de{" "}
+            <strong>{studentName}</strong>:
+          </>
+        }
+        confirmLabel="Sí, registrar cargo"
+        variant="primary"
+        isPending={isMarkingTaught}
+        onCancel={() => setConfirmTaughtOpen(false)}
+        formAction={(fd) => {
+          setConfirmTaughtOpen(false);
+          taughtAction(fd);
+        }}
+      >
+        <input
+          type="hidden"
+          name="session_group_id"
+          value={booking.session_group_id}
+        />
+        <input
+          type="hidden"
+          name="total_blocks"
+          value={effectiveBlocks.length}
+        />
+        {selectedBlockIds.map((id) => (
+          <input
+            key={id}
+            type="hidden"
+            name="taught_booking_ids"
+            value={id}
+          />
+        ))}
+        <input type="hidden" name="amount" value={displayAmount} />
+        <input type="hidden" name="note" value={displayNote} />
+
+        <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-center">
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            Monto a cobrar ({formatDurationMinutes(selectedMinutes)})
+          </p>
+          <p className="font-mono text-2xl font-bold text-emerald-700 dark:text-[#6EE7B7]">
+            {formatCurrency(Number(displayAmount) || 0, currency)}
+          </p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {displayNote}
+          </p>
+          {isPartialSelection ? (
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              Los bloques no seleccionados pasarán a No dictada sin cargo.
+            </p>
+          ) : null}
+        </div>
+      </ConfirmModal>
+
+      {/* Modal de confirmación para Marcar No Dictada */}
+      <ConfirmModal
+        open={confirmNotTaughtOpen}
+        title={`¿Marcar la clase de ${studentName} como No dictada?`}
+        description="No se generará ningún cargo en la cuenta corriente y, si el horario aún es futuro, el cupo quedará libre. Si te equivocás, podrás revertir el estado luego."
+        confirmLabel="Sí, marcar No dictada"
+        variant="warning"
+        isPending={isMarkingNotTaught}
+        onCancel={() => setConfirmNotTaughtOpen(false)}
+        formAction={(fd) => {
+          setConfirmNotTaughtOpen(false);
+          notTaughtAction(fd);
+        }}
+      >
+        <input
+          type="hidden"
+          name="session_group_id"
+          value={booking.session_group_id}
+        />
+      </ConfirmModal>
     </li>
   );
 }
@@ -559,6 +633,13 @@ function AdminSlotCard({
   const [showBlockForm, setShowBlockForm] = useState(false);
   const [showCapacityForm, setShowCapacityForm] = useState(false);
   const [showForceDelete, setShowForceDelete] = useState(false);
+  const [confirmDeleteEmptyOpen, setConfirmDeleteEmptyOpen] = useState(false);
+  const [isDeletingEmpty, startDeleteEmpty] = useTransition();
+  const [revertTarget, setRevertTarget] = useState<{
+    sessionGroupId: string;
+    studentName: string;
+    isTaught: boolean;
+  } | null>(null);
 
   const [addState, addAction, isAdding] = useActionState<
     ScheduleActionState,
@@ -572,6 +653,10 @@ function AdminSlotCard({
     ScheduleActionState,
     FormData
   >(forceDeleteSlotByAdmin, {});
+  const [revertState, revertAction, isReverting] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(revertSessionStatusByAdmin, {});
 
   const hasTaughtBooking = slot.bookings.some((b) => b.status === "taught");
 
@@ -669,16 +754,14 @@ function AdminSlotCard({
             </form>
           )}
           {activeBookings.length === 0 && !hasTaughtBooking ? (
-            <form action={deleteSingleEmptySlotByAdmin}>
-              <input type="hidden" name="slot_id" value={slot.id} />
-              <button
-                type="submit"
-                title="Eliminar turno vacío"
-                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-              >
-                Eliminar
-              </button>
-            </form>
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteEmptyOpen(true)}
+              title="Eliminar turno vacío"
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+            >
+              Eliminar
+            </button>
           ) : !hasTaughtBooking ? (
             <button
               type="button"
@@ -742,15 +825,30 @@ function AdminSlotCard({
                     <p className="text-slate-600">Tema: {b.topic}</p>
                   ) : null}
                 </div>
-                <span
-                  className={
-                    isTaught
-                      ? "rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-900"
-                      : "rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900"
-                  }
-                >
-                  {isTaught ? "Dictada $" : "No dictada"}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={
+                      isTaught
+                        ? "rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-900"
+                        : "rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900"
+                    }
+                  >
+                    {isTaught ? "Dictada $" : "No dictada"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRevertTarget({
+                        sessionGroupId: b.session_group_id,
+                        studentName,
+                        isTaught,
+                      })
+                    }
+                    className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Revertir
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -758,6 +856,55 @@ function AdminSlotCard({
       ) : (
         <p className="mt-2.5 text-xs text-slate-500">Sin alumnos inscriptos.</p>
       )}
+
+      {revertState.error ? (
+        <p className="mt-2 text-xs text-red-700">{revertState.error}</p>
+      ) : null}
+      {revertState.success ? (
+        <p className="mt-2 text-xs text-[#0F766E]">{revertState.success}</p>
+      ) : null}
+
+      <ConfirmModal
+        open={confirmDeleteEmptyOpen}
+        title="¿Eliminar este turno vacío?"
+        description={`Se eliminará la franja de ${formatTimeShort(slot.start_time)} a ${formatTimeShort(slot.end_time)} del ${formatIsoDateLong(slot.slot_date)}.`}
+        confirmLabel="Eliminar turno"
+        variant="danger"
+        isPending={isDeletingEmpty}
+        onCancel={() => setConfirmDeleteEmptyOpen(false)}
+        formAction={(fd) => {
+          startDeleteEmpty(async () => {
+            await deleteSingleEmptySlotByAdmin(fd);
+            setConfirmDeleteEmptyOpen(false);
+          });
+        }}
+      >
+        <input type="hidden" name="slot_id" value={slot.id} />
+      </ConfirmModal>
+
+      <ConfirmModal
+        open={Boolean(revertTarget)}
+        title={`¿Revertir estado de la clase de ${revertTarget?.studentName ?? ""}?`}
+        description={
+          revertTarget?.isTaught
+            ? "Todos los bloques de esta sesión volverán a estado Confirmado y se eliminará automáticamente el cargo asociado en Cuenta Corriente para que puedas volver a marcarla con el monto correcto."
+            : "Todos los bloques de esta sesión volverán a estado Confirmado para que puedas marcarla como Dictada si fue un error."
+        }
+        confirmLabel="Sí, revertir a Confirmado"
+        variant="warning"
+        isPending={isReverting}
+        onCancel={() => setRevertTarget(null)}
+        formAction={(fd) => {
+          setRevertTarget(null);
+          revertAction(fd);
+        }}
+      >
+        <input
+          type="hidden"
+          name="session_group_id"
+          value={revertTarget?.sessionGroupId ?? ""}
+        />
+      </ConfirmModal>
 
       {showAddForm ? (
         <form

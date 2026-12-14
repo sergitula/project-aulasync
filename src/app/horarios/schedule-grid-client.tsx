@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import {
   formatDurationMinutes,
@@ -378,9 +379,11 @@ export function ScheduleGridClient({
   );
   const [weekPage, setWeekPage] = useState<0 | 1>(0);
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
-  const [cancelConfirmSessionId, setCancelConfirmSessionId] = useState<
-    string | null
-  >(null);
+  const [cancelConfirmSession, setCancelConfirmSession] = useState<{
+    sessionGroupId: string;
+    label: string;
+  } | null>(null);
+  const [isCancelling, startCancelTransition] = useTransition();
 
   const myBookingBySlot = useMemo(() => {
     const map = new Map<string, string>();
@@ -573,42 +576,6 @@ export function ScheduleGridClient({
             </div>
           ) : null}
 
-          {cancelConfirmSessionId ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-              <p className="text-xs font-medium text-amber-900">
-                ¿Querés cancelar tu reserva? Se liberarán todos los bloques de
-                esta sesión al instante en la grilla.
-              </p>
-              <div className="flex items-center gap-2">
-                <form
-                  action={async (fd) => {
-                    await cancelOwnBookingSessionAction(fd);
-                    setCancelConfirmSessionId(null);
-                  }}
-                >
-                  <input
-                    type="hidden"
-                    name="session_group_id"
-                    value={cancelConfirmSessionId}
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800"
-                  >
-                    Confirmar cancelación
-                  </button>
-                </form>
-                <button
-                  type="button"
-                  onClick={() => setCancelConfirmSessionId(null)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Mantener turno
-                </button>
-              </div>
-            </div>
-          ) : null}
-
           {activeSlotInfo && isAuthenticated && profileCompleted ? (
             <div className="rounded-2xl border border-[#1E3A8A]/30 bg-white p-4 shadow-xs">
               <p className="mb-2 text-xs font-semibold capitalize text-[#1E3A8A]">
@@ -714,11 +681,10 @@ export function ScheduleGridClient({
                               onClick={() => {
                                 setActiveSlotId(null);
                                 if (mySessionId) {
-                                  setCancelConfirmSessionId(
-                                    cancelConfirmSessionId === mySessionId
-                                      ? null
-                                      : mySessionId
-                                  );
+                                  setCancelConfirmSession({
+                                    sessionGroupId: mySessionId,
+                                    label: `${formatIsoDateLong(dateIso)} (${formatTimeShort(cellSlot.start_time)}–${formatTimeShort(cellSlot.end_time)})`,
+                                  });
                                 }
                               }}
                               title="Hacé clic para cancelar tu reserva"
@@ -886,43 +852,14 @@ export function ScheduleGridClient({
                                 slot.slot_id
                               );
                               if (!mySessionId) return null;
-                              const isConfirming =
-                                cancelConfirmSessionId === mySessionId;
-                              return isConfirming ? (
-                                <div className="flex items-center gap-2">
-                                  <form
-                                    action={async (fd) => {
-                                      await cancelOwnBookingSessionAction(fd);
-                                      setCancelConfirmSessionId(null);
-                                    }}
-                                  >
-                                    <input
-                                      type="hidden"
-                                      name="session_group_id"
-                                      value={mySessionId}
-                                    />
-                                    <button
-                                      type="submit"
-                                      className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
-                                    >
-                                      Confirmar cancelación
-                                    </button>
-                                  </form>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setCancelConfirmSessionId(null)
-                                    }
-                                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
-                                  >
-                                    No
-                                  </button>
-                                </div>
-                              ) : (
+                              return (
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setCancelConfirmSessionId(mySessionId)
+                                    setCancelConfirmSession({
+                                      sessionGroupId: mySessionId,
+                                      label: `${formatIsoDateLong(dateIso)} (${formatTimeShort(slot.start_time)}–${formatTimeShort(slot.end_time)})`,
+                                    })
                                   }
                                   className="rounded-lg border border-red-200 px-3.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                                 >
@@ -984,6 +921,38 @@ export function ScheduleGridClient({
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(cancelConfirmSession)}
+        title="¿Cancelar tu reserva?"
+        description={
+          <>
+            Vas a cancelar tu turno del{" "}
+            <strong className="capitalize">
+              {cancelConfirmSession?.label ?? ""}
+            </strong>
+            . Se liberarán todos los bloques de esta sesión al instante para que
+            otro alumno pueda reservarlos.
+          </>
+        }
+        confirmLabel="Sí, cancelar reserva"
+        cancelLabel="Mantener turno"
+        variant="danger"
+        isPending={isCancelling}
+        onCancel={() => setCancelConfirmSession(null)}
+        formAction={(fd) => {
+          startCancelTransition(async () => {
+            await cancelOwnBookingSessionAction(fd);
+            setCancelConfirmSession(null);
+          });
+        }}
+      >
+        <input
+          type="hidden"
+          name="session_group_id"
+          value={cancelConfirmSession?.sessionGroupId ?? ""}
+        />
+      </ConfirmModal>
     </div>
   );
 }

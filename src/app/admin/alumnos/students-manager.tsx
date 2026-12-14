@@ -8,6 +8,7 @@ import {
   LuUserCheck,
   LuUserPlus,
 } from "react-icons/lu";
+import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import {
   createManualStudent,
@@ -85,13 +86,15 @@ function EditStudentRow({
     FormData
   >(updateStudentByAdmin, {});
 
+  const isGoogleLinked = Boolean(student.auth_user_id);
+
   return (
     <form
       action={formAction}
       className="w-full space-y-3 rounded-xl bg-slate-50 p-4"
     >
       <input type="hidden" name="id" value={student.id} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="block text-xs font-medium text-slate-600">
             Nombre real
@@ -127,6 +130,30 @@ function EditStudentRow({
             defaultValue={student.whatsapp ?? ""}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
           />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-600">
+            {isGoogleLinked
+              ? "Correo (vinculado a Google)"
+              : "Correo electrónico (opcional)"}
+          </label>
+          {isGoogleLinked ? (
+            <input
+              type="email"
+              disabled
+              value={student.email ?? ""}
+              title="El correo de una cuenta vinculada a Google no se puede editar"
+              className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm text-slate-500 opacity-75"
+            />
+          ) : (
+            <input
+              name="email"
+              type="email"
+              defaultValue={student.email ?? ""}
+              placeholder="alumno@gmail.com"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            />
+          )}
         </div>
       </div>
 
@@ -278,16 +305,11 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
         <p className="mt-2 text-xs text-[#0F766E]">{toggleState.success}</p>
       ) : null}
 
-      {confirmMode === "delete" ? (
-        <form
-          action={delAction}
-          className="mt-3 space-y-2.5 rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-xs"
-        >
-          <input type="hidden" name="id" value={student.id} />
-          <p className="font-semibold text-red-900">
-            ¿Eliminar definitivamente a {fullName}?
-          </p>
-          <p className="text-red-800">
+      <ConfirmModal
+        open={confirmMode === "delete"}
+        title={`¿Eliminar definitivamente a ${fullName}?`}
+        description={
+          <>
             Este alumno no tiene clases dictadas ni movimientos en Cuenta
             Corriente. Se borrará su ficha permanentemente
             {item.activeBookings > 0
@@ -297,61 +319,36 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
             {student.auth_user_id
               ? " Si vuelve a iniciar sesión con Google en el futuro, ingresará como alumno nuevo."
               : ""}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="submit"
-              disabled={isDeleting}
-              className="rounded-lg bg-red-700 px-3 py-1.5 font-medium text-white hover:bg-red-800 disabled:opacity-60"
-            >
-              {isDeleting ? "Eliminando..." : "Confirmar eliminación"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmMode(null)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      ) : null}
+          </>
+        }
+        confirmLabel="Confirmar eliminación"
+        variant="danger"
+        isPending={isDeleting}
+        onCancel={() => setConfirmMode(null)}
+        formAction={(fd) => {
+          setConfirmMode(null);
+          delAction(fd);
+        }}
+      >
+        <input type="hidden" name="id" value={student.id} />
+      </ConfirmModal>
 
-      {confirmMode === "archive" ? (
-        <form
-          action={toggleAction}
-          onSubmit={() => setConfirmMode(null)}
-          className="mt-3 space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs"
-        >
-          <input type="hidden" name="id" value={student.id} />
-          <input type="hidden" name="next_active" value="false" />
-          <p className="font-semibold text-amber-900">
-            ¿Dar de baja a {fullName}?
-          </p>
-          <p className="text-amber-800">
-            Como tiene historial de clases dictadas o pagos en Cuenta Corriente,
-            se archivará en lugar de borrarse para no alterar tus ganancias ni
-            los reportes Excel. Dejará de figurar en el padrón activo y en los
-            selectores de agenda, pero podrás reactivarlo cuando quieras.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="submit"
-              disabled={isToggling}
-              className="rounded-lg bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800 disabled:opacity-60"
-            >
-              {isToggling ? "Procesando..." : "Confirmar baja"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmMode(null)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      ) : null}
+      <ConfirmModal
+        open={confirmMode === "archive"}
+        title={`¿Dar de baja a ${fullName}?`}
+        description="Como tiene historial de clases dictadas o pagos en Cuenta Corriente, se archivará en lugar de borrarse para no alterar tus ganancias ni los reportes Excel. Dejará de figurar en el padrón activo y en los selectores de agenda, pero podrás reactivarlo cuando quieras."
+        confirmLabel="Confirmar baja"
+        variant="warning"
+        isPending={isToggling}
+        onCancel={() => setConfirmMode(null)}
+        formAction={(fd) => {
+          setConfirmMode(null);
+          toggleAction(fd);
+        }}
+      >
+        <input type="hidden" name="id" value={student.id} />
+        <input type="hidden" name="next_active" value="false" />
+      </ConfirmModal>
 
       {editing ? (
         <div className="mt-3">
