@@ -11,6 +11,55 @@
   color-scheme: light;
 }
 
+/* Soft Warm Light Mode — cómodo para la vista, sin blanco puro encandilante */
+html:not(.dark) body {
+  background-color: #efece6 !important;
+  color: #1f2937;
+}
+
+html:not(.dark) .bg-white,
+html:not(.dark) .bg-white\/95,
+html:not(.dark) .bg-white\/80 {
+  background-color: #faf8f5 !important;
+}
+
+html:not(.dark) .bg-slate-50,
+html:not(.dark) .bg-slate-50\/80,
+html:not(.dark) .bg-slate-50\/40 {
+  background-color: #f3f0ea !important;
+}
+
+html:not(.dark) .bg-slate-100 {
+  background-color: #e9e5dc !important;
+}
+
+html:not(.dark) .hover\:bg-slate-50:hover,
+html:not(.dark) .hover\:bg-slate-100:hover {
+  background-color: #ece8df !important;
+}
+
+html:not(.dark) .border-slate-200 {
+  border-color: #ddd8ce !important;
+}
+
+html:not(.dark) .border-slate-100 {
+  border-color: #e8e3da !important;
+}
+
+html:not(.dark) .border-slate-300 {
+  border-color: #ccc5b9 !important;
+}
+
+html:not(.dark) .divide-slate-100 > :not(:last-child) {
+  border-color: #e8e3da !important;
+}
+
+html:not(.dark) input:not([type="checkbox"]):not([type="radio"]),
+html:not(.dark) select,
+html:not(.dark) textarea {
+  background-color: #fdfcf9;
+}
+
 html.dark {
   color-scheme: dark;
 }

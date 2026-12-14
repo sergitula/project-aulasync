@@ -688,7 +688,7 @@ export function ScheduleGridClient({
                                 }
                               }}
                               title="Hacé clic para cancelar tu reserva"
-                              className="inline-block w-full rounded-md bg-teal-100 px-2 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-red-100 hover:text-red-700"
+                              className="inline-block w-full rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white shadow-xs ring-1 ring-emerald-700/20 transition-colors hover:bg-red-600 dark:bg-[#6EE7B7] dark:text-[#052E22] dark:ring-[#6EE7B7]/40 dark:hover:bg-red-500 dark:hover:text-white"
                             >
                               Tu turno ×
                             </button>

@@ -45,3 +45,10 @@ El sistema SHALL registrar cada intento de envío de correo en `public.notificat
 #### Scenario: Proveedor de correo sin credenciales en entorno local
 - **WHEN** se dispara un envío en desarrollo local sin `RESEND_API_KEY` ni credenciales SMTP configuradas
 - **THEN** el sistema no falla la operación principal de negocio, registra el correo con estado `skipped_no_provider` en `notification_logs` e informa al docente en la interfaz que falta configurar el proveedor de correo
+
+### Requirement: Antelación unificada en minutos con traducción en horas, rango manual configurable y confirmación previa
+El sistema SHALL permitir configurar la antelación de recordatorios en **minutos** mostrando su equivalencia en horas en tiempo real tanto en Configuración Global como en Notificaciones, SHALL ofrecer un envío manual con rango personalizable en minutos/horas, y SHALL exigir confirmación mediante `ConfirmModal` antes de disparar cualquier correo de recordatorio (individual o por rango).
+
+#### Scenario: Docente envía recordatorios con rango personalizado tras confirmar
+- **WHEN** el Administrador ingresa un rango en minutos (ej. 240 min = 4 horas) o presiona "Enviar recordatorio" sobre una reserva individual
+- **THEN** el sistema muestra la equivalencia en horas y abre un `ConfirmModal` detallando el alcance antes de despachar correos reales

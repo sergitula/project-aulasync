@@ -6,6 +6,7 @@ import type { Database } from "@/types/database.types";
 import { requireAdmin } from "@/lib/auth/session";
 import {
   addDaysIso,
+  formatDurationMinutes,
   getDayOfWeekFromIso,
   getTodayIsoInTimeZone,
   minutesToPgTime,
@@ -717,18 +718,33 @@ export async function triggerPendingConfirmationsByAdmin(
   formData: FormData
 ): Promise<ScheduleActionState> {
   const { supabase } = await requireAdmin();
-  const ignoreWindow = formData.get("ignore_window") === "true";
+  const rawCustomMinutes = formData.get("custom_lead_minutes");
+  const customLeadMinutes =
+    rawCustomMinutes !== null && String(rawCustomMinutes).trim() !== ""
+      ? Number(rawCustomMinutes)
+      : undefined;
+
+  if (
+    customLeadMinutes !== undefined &&
+    (!Number.isInteger(customLeadMinutes) ||
+      customLeadMinutes < 15 ||
+      customLeadMinutes > 4320)
+  ) {
+    return {
+      error: "El rango personalizado debe estar entre 15 y 4320 minutos (72 h).",
+    };
+  }
 
   const summary = await sendPendingConfirmations(supabase, {
-    ignoreLeadWindow: ignoreWindow,
+    customLeadMinutes,
   });
 
   revalidatePath("/admin/horarios");
 
   if (summary.candidates === 0) {
     return {
-      success: ignoreWindow
-        ? "No hay sesiones futuras pendientes de recordatorio en las próximas 48 horas."
+      success: customLeadMinutes
+        ? `No hay sesiones pendientes de recordatorio dentro de los próximos ${customLeadMinutes} min (${formatDurationMinutes(customLeadMinutes)}).`
         : "No hay sesiones dentro de la ventana de antelación configurada pendientes de recordatorio.",
     };
   }
@@ -769,16 +785,21 @@ export async function updateReminderSettingsByAdmin(
 ): Promise<ScheduleActionState> {
   const { supabase } = await requireAdmin();
   const mode = String(formData.get("reminder_dispatch_mode") ?? "automatic");
-  const leadHours = Number(formData.get("confirmation_lead_hours") ?? 2);
+  const rawMinutes = formData.get("confirmation_lead_minutes");
+  const rawHours = formData.get("confirmation_lead_hours");
+  const leadMinutes =
+    rawMinutes !== null && String(rawMinutes).trim() !== ""
+      ? Math.round(Number(rawMinutes))
+      : Math.round(Number(rawHours ?? 2) * 60);
 
   if (mode !== "automatic" && mode !== "manual") {
     return { error: "Modo de envío inválido." };
   }
-  if (!Number.isFinite(leadHours) || leadHours < 0.5 || leadHours > 48) {
-    return { error: "El intervalo debe estar entre 0.5 y 48 horas." };
+  if (!Number.isInteger(leadMinutes) || leadMinutes < 15 || leadMinutes > 2880) {
+    return {
+      error: "La antelación debe estar entre 15 y 2880 minutos (48 horas).",
+    };
   }
-
-  const leadMinutes = Math.round(leadHours * 60);
 
   const { error } = await supabase
     .from("app_settings")
@@ -796,8 +817,8 @@ export async function updateReminderSettingsByAdmin(
   return {
     success:
       mode === "automatic"
-        ? `Modo automático activado (${leadHours} h antes de cada clase).`
-        : "Modo manual activado. Los recordatorios se enviarán únicamente cuando presiones el botón.",
+        ? `Modo automático activado (${leadMinutes} min = ${formatDurationMinutes(leadMinutes)} antes de cada clase).`
+        : `Modo manual activado (${leadMinutes} min = ${formatDurationMinutes(leadMinutes)} de antelación de referencia).`,
   };
 }
 

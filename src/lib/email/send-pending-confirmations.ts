@@ -69,7 +69,7 @@ export interface PendingConfirmationsSummary {
 
 export async function sendPendingConfirmations(
   supabase: SupabaseClient<Database>,
-  options?: { ignoreLeadWindow?: boolean }
+  options?: { ignoreLeadWindow?: boolean; customLeadMinutes?: number }
 ): Promise<PendingConfirmationsSummary> {
   const { data: settings } = await supabase
     .from("app_settings")
@@ -78,9 +78,14 @@ export async function sendPendingConfirmations(
     .single();
 
   const timezone = settings?.timezone ?? "America/Argentina/Buenos_Aires";
-  const leadMinutes = settings?.confirmation_lead_minutes ?? 120;
+  const configuredLeadMinutes = settings?.confirmation_lead_minutes ?? 120;
+  const effectiveLeadMinutes =
+    options?.customLeadMinutes && options.customLeadMinutes > 0
+      ? options.customLeadMinutes
+      : configuredLeadMinutes;
   const todayIso = getTodayIsoInTimeZone(timezone);
-  const maxDateIso = addDaysIso(todayIso, 2);
+  const lookaheadDays = Math.max(2, Math.ceil(effectiveLeadMinutes / 1440) + 1);
+  const maxDateIso = addDaysIso(todayIso, lookaheadDays);
   const nowParts = getNowInTimeZoneParts(timezone);
 
   const { data } = await supabase
@@ -151,7 +156,8 @@ export async function sendPendingConfirmations(
     );
 
     if (minsUntilStart <= 0) continue;
-    if (!options?.ignoreLeadWindow && minsUntilStart > leadMinutes) continue;
+    if (!options?.ignoreLeadWindow && minsUntilStart > effectiveLeadMinutes)
+      continue;
 
     summary.candidates += 1;
 

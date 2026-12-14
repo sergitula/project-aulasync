@@ -215,6 +215,7 @@ function BookingRowItem({
   const [showTaughtForm, setShowTaughtForm] = useState(false);
   const [confirmTaughtOpen, setConfirmTaughtOpen] = useState(false);
   const [confirmNotTaughtOpen, setConfirmNotTaughtOpen] = useState(false);
+  const [confirmSendRemOpen, setConfirmSendRemOpen] = useState(false);
   const [taughtValidationError, setTaughtValidationError] = useState<
     string | null
   >(null);
@@ -350,24 +351,18 @@ function BookingRowItem({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {booking.student?.email ? (
-            <form action={remAction}>
-              <input
-                type="hidden"
-                name="session_group_id"
-                value={booking.session_group_id}
-              />
-              <button
-                type="submit"
-                disabled={isSendingRem}
-                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-              >
-                {isSendingRem
-                  ? "Enviando..."
-                  : booking.confirmation_sent_at
-                    ? "Reenviar recordatorio"
-                    : "Enviar recordatorio"}
-              </button>
-            </form>
+            <button
+              type="button"
+              onClick={() => setConfirmSendRemOpen(true)}
+              disabled={isSendingRem}
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+            >
+              {isSendingRem
+                ? "Enviando..."
+                : booking.confirmation_sent_at
+                  ? "Reenviar recordatorio"
+                  : "Enviar recordatorio"}
+            </button>
           ) : null}
 
           <button
@@ -588,6 +583,41 @@ function BookingRowItem({
             </p>
           ) : null}
         </div>
+      </ConfirmModal>
+
+      {/* Modal de confirmación para Enviar Recordatorio Individual */}
+      <ConfirmModal
+        open={confirmSendRemOpen}
+        title={
+          booking.confirmation_sent_at
+            ? `¿Reenviar recordatorio a ${studentName}?`
+            : `¿Enviar recordatorio de asistencia a ${studentName}?`
+        }
+        description={
+          <>
+            Se enviará un correo real a{" "}
+            <strong>{booking.student?.email}</strong> con los botones de
+            confirmar / cancelar para la clase del{" "}
+            <strong className="capitalize">
+              {formatIsoDateLong(slot.slot_date)}
+            </strong>{" "}
+            ({formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)}).
+          </>
+        }
+        confirmLabel="Sí, enviar correo"
+        variant="warning"
+        isPending={isSendingRem}
+        onCancel={() => setConfirmSendRemOpen(false)}
+        formAction={(fd) => {
+          setConfirmSendRemOpen(false);
+          remAction(fd);
+        }}
+      >
+        <input
+          type="hidden"
+          name="session_group_id"
+          value={booking.session_group_id}
+        />
       </ConfirmModal>
 
       {/* Modal de confirmación para Marcar No Dictada */}
@@ -1226,6 +1256,18 @@ export function ScheduleAdminClient({
   const [reminderMode, setReminderMode] = useState<"automatic" | "manual">(
     settings.reminder_dispatch_mode === "manual" ? "manual" : "automatic"
   );
+  const [reminderLeadMinutes, setReminderLeadMinutes] = useState<number>(
+    settings.confirmation_lead_minutes
+  );
+  const [globalLeadMinutes, setGlobalLeadMinutes] = useState<number>(
+    settings.confirmation_lead_minutes
+  );
+  const [customSendMinutes, setCustomSendMinutes] = useState<number>(240);
+  const [confirmBulkReminder, setConfirmBulkReminder] = useState<
+    | { mode: "configured" }
+    | { mode: "custom"; minutes: number }
+    | null
+  >(null);
   const [agendaView, setAgendaView] = useState<"list" | "table">("list");
   const [showPastSlots, setShowPastSlots] = useState(false);
   const [agendaWeekPage, setAgendaWeekPage] = useState(0);
@@ -2159,43 +2201,13 @@ export function ScheduleAdminClient({
                           {DAY_OF_WEEK_LABELS[dayIdx]} ({dayTemplates.length}{" "}
                           bloques)
                         </h3>
-                        {confirmClearDay === dayIdx ? (
-                          <div className="flex items-center gap-2">
-                            <form
-                              action={async (fd) => {
-                                await deleteTemplatesByDay(fd);
-                                setConfirmClearDay(null);
-                              }}
-                            >
-                              <input
-                                type="hidden"
-                                name="day_of_week"
-                                value={dayIdx}
-                              />
-                              <button
-                                type="submit"
-                                className="rounded bg-red-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-800"
-                              >
-                                Confirmar borrar día
-                              </button>
-                            </form>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmClearDay(null)}
-                              className="text-xs text-slate-500 hover:text-slate-800"
-                            >
-                              Cancelar
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmClearDay(dayIdx)}
-                            className="text-xs font-medium text-red-700 hover:underline"
-                          >
-                            Limpiar día
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearDay(dayIdx)}
+                          className="text-xs font-medium text-red-700 hover:underline"
+                        >
+                          Limpiar día
+                        </button>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {dayTemplates.map((tpl) => (
@@ -2286,20 +2298,45 @@ export function ScheduleAdminClient({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Antelación antes de la clase (horas)
+                  Antelación antes de la clase (minutos)
                 </label>
                 <input
-                  name="confirmation_lead_hours"
+                  name="confirmation_lead_minutes"
                   type="number"
-                  step="0.5"
-                  min={0.5}
-                  max={48}
-                  defaultValue={Number(
-                    (settings.confirmation_lead_minutes / 60).toFixed(1)
-                  )}
+                  step={15}
+                  min={15}
+                  max={2880}
+                  value={reminderLeadMinutes}
+                  onChange={(e) =>
+                    setReminderLeadMinutes(Math.max(0, Number(e.target.value)))
+                  }
                   disabled={reminderMode === "manual"}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
                 />
+                <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                  Equivale a:{" "}
+                  {reminderLeadMinutes >= 15
+                    ? formatDurationMinutes(reminderLeadMinutes)
+                    : "Ingresá al menos 15 min"}
+                </p>
+                {reminderMode !== "manual" ? (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {[30, 60, 120, 240, 1440].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setReminderLeadMinutes(preset)}
+                        className={
+                          reminderLeadMinutes === preset
+                            ? "rounded bg-[#1E3A8A] px-2 py-0.5 text-[10px] font-semibold text-white"
+                            : "rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-600 hover:bg-slate-100"
+                        }
+                      >
+                        {formatDurationMinutes(preset)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
 
               <div className="flex items-end">
@@ -2339,30 +2376,99 @@ export function ScheduleAdminClient({
               </div>
             ) : null}
 
-            <div className="mt-5 flex flex-wrap gap-3">
-              <form action={remindAction}>
-                <input type="hidden" name="ignore_window" value="false" />
-                <button
-                  type="submit"
-                  disabled={isSendingReminders}
-                  className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
-                >
-                  {isSendingReminders
-                    ? "Procesando..."
-                    : "Enviar recordatorios en ventana ahora"}
-                </button>
-              </form>
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div>
+                  <p className="text-xs font-semibold text-slate-900">
+                    Envío según tu antelación configurada
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Avisa únicamente a reservas que comienzan en los próximos{" "}
+                    <strong>
+                      {settings.confirmation_lead_minutes} min (
+                      {formatDurationMinutes(settings.confirmation_lead_minutes)})
+                    </strong>{" "}
+                    y aún no recibieron recordatorio.
+                  </p>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    disabled={isSendingReminders}
+                    onClick={() => setConfirmBulkReminder({ mode: "configured" })}
+                    className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+                  >
+                    {isSendingReminders
+                      ? "Procesando..."
+                      : `Enviar en ventana (${formatDurationMinutes(settings.confirmation_lead_minutes)})`}
+                  </button>
+                </div>
+              </div>
 
-              <form action={remindAction}>
-                <input type="hidden" name="ignore_window" value="true" />
-                <button
-                  type="submit"
-                  disabled={isSendingReminders}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  Enviar recordatorios de próximas 48 h (prueba manual)
-                </button>
-              </form>
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-900">
+                    Envío manual por rango personalizado
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    Elegí cuántos minutos hacia adelante querés notificar ahora
+                    (por ejemplo, todas las clases de hoy o de las próximas 24
+                    h).
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={15}
+                      max={4320}
+                      step={15}
+                      value={customSendMinutes}
+                      onChange={(e) =>
+                        setCustomSendMinutes(
+                          Math.max(0, Number(e.target.value))
+                        )
+                      }
+                      className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                    <span className="text-xs font-medium text-[#0F766E]">
+                      ={" "}
+                      {customSendMinutes >= 15
+                        ? formatDurationMinutes(customSendMinutes)
+                        : "Mín. 15 min"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {[120, 240, 720, 1440, 2880].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCustomSendMinutes(preset)}
+                        className={
+                          customSendMinutes === preset
+                            ? "rounded bg-[#1E3A8A] px-2 py-0.5 text-[10px] font-semibold text-white"
+                            : "rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-600 hover:bg-slate-100"
+                        }
+                      >
+                        {formatDurationMinutes(preset)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    disabled={isSendingReminders || customSendMinutes < 15}
+                    onClick={() =>
+                      setConfirmBulkReminder({
+                        mode: "custom",
+                        minutes: customSendMinutes,
+                      })
+                    }
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                  >
+                    Enviar recordatorios de este rango
+                  </button>
+                </div>
+              </div>
             </div>
 
             {remindState.error ? (
@@ -2381,38 +2487,13 @@ export function ScheduleAdminClient({
                 Historial reciente de correos ({notificationLogs.length})
               </h3>
               {notificationLogs.length > 0 ? (
-                confirmClearLogs ? (
-                  <div className="flex items-center gap-2">
-                    <form
-                      action={async () => {
-                        await clearNotificationLogsByAdmin();
-                        setConfirmClearLogs(false);
-                      }}
-                    >
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800"
-                      >
-                        Confirmar limpieza
-                      </button>
-                    </form>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmClearLogs(false)}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearLogs(true)}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                  >
-                    Limpiar historial
-                  </button>
-                )
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearLogs(true)}
+                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                >
+                  Limpiar historial
+                </button>
               ) : null}
             </div>
             {notificationLogs.length === 0 ? (
@@ -2509,16 +2590,26 @@ export function ScheduleAdminClient({
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">
-                  Antelación de confirmación (min)
+                  Antelación de confirmación (minutos)
                 </label>
                 <input
                   name="confirmation_lead_minutes"
                   type="number"
+                  step={15}
                   min={15}
                   max={1440}
-                  defaultValue={settings.confirmation_lead_minutes}
+                  value={globalLeadMinutes}
+                  onChange={(e) =>
+                    setGlobalLeadMinutes(Math.max(0, Number(e.target.value)))
+                  }
                   className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
                 />
+                <p className="mt-1 text-xs font-medium text-[#0F766E]">
+                  Equivale a:{" "}
+                  {globalLeadMinutes >= 15
+                    ? formatDurationMinutes(globalLeadMinutes)
+                    : "Ingresá al menos 15 min"}
+                </p>
               </div>
             </div>
 
@@ -2564,6 +2655,85 @@ export function ScheduleAdminClient({
           </form>
         </section>
       ) : null}
+
+      {/* Modales reutilizables de confirmación en Agenda / Plantilla / Notificaciones */}
+      <ConfirmModal
+        open={confirmClearDay !== null}
+        title={`¿Limpiar todos los bloques del ${
+          confirmClearDay !== null ? DAY_OF_WEEK_LABELS[confirmClearDay] : ""
+        }?`}
+        description="Se quitarán todos los bloques de ese día en tu plantilla semanal. Los turnos que ya hayas generado en la agenda no se verán afectados."
+        confirmLabel="Sí, limpiar día"
+        variant="danger"
+        onCancel={() => setConfirmClearDay(null)}
+        formAction={async (fd) => {
+          await deleteTemplatesByDay(fd);
+          setConfirmClearDay(null);
+        }}
+      >
+        <input
+          type="hidden"
+          name="day_of_week"
+          value={confirmClearDay ?? ""}
+        />
+      </ConfirmModal>
+
+      <ConfirmModal
+        open={confirmClearLogs}
+        title="¿Limpiar el historial de correos?"
+        description="Se eliminarán los registros visuales del historial de notificaciones enviadas. Esta acción no cancela reservas ni afecta los correos ya recibidos por los alumnos."
+        confirmLabel="Sí, limpiar historial"
+        variant="danger"
+        onCancel={() => setConfirmClearLogs(false)}
+        formAction={async () => {
+          await clearNotificationLogsByAdmin();
+          setConfirmClearLogs(false);
+        }}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmBulkReminder)}
+        title="¿Enviar correos de recordatorio ahora?"
+        description={
+          confirmBulkReminder?.mode === "custom" ? (
+            <>
+              Se enviarán correos reales de confirmación a todos los alumnos con
+              clases pendientes dentro de los próximos{" "}
+              <strong>
+                {confirmBulkReminder.minutes} min (
+                {formatDurationMinutes(confirmBulkReminder.minutes)})
+              </strong>{" "}
+              que aún no hayan recibido recordatorio.
+            </>
+          ) : (
+            <>
+              Se enviarán correos reales de confirmación a todos los alumnos con
+              clases pendientes dentro de tu ventana configurada de{" "}
+              <strong>
+                {settings.confirmation_lead_minutes} min (
+                {formatDurationMinutes(settings.confirmation_lead_minutes)})
+              </strong>{" "}
+              que aún no hayan recibido recordatorio.
+            </>
+          )
+        }
+        confirmLabel="Sí, enviar recordatorios"
+        variant="warning"
+        isPending={isSendingReminders}
+        onCancel={() => setConfirmBulkReminder(null)}
+        formAction={(fd) => {
+          setConfirmBulkReminder(null);
+          remindAction(fd);
+        }}
+      >
+        {confirmBulkReminder?.mode === "custom" ? (
+          <input
+            type="hidden"
+            name="custom_lead_minutes"
+            value={confirmBulkReminder.minutes}
+          />
+        ) : null}
+      </ConfirmModal>
     </div>
   );
 }
