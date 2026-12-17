@@ -1,7 +1,14 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import {
+  useActionState,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import Link from "next/link";
+import { LuInfo, LuMonitor, LuUser } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import {
@@ -21,12 +28,59 @@ type SubjectOption = {
   name: string;
 };
 
+export interface MyBookingInfo {
+  slot_id: string;
+  session_group_id: string;
+  modality: "presencial" | "virtual";
+  topic: string | null;
+  group_code: string | null;
+  subject_name: string | null;
+}
+
+interface StudentDisplayCols {
+  subject: boolean;
+  modality: boolean;
+  topicGroup: boolean;
+}
+
+const DEFAULT_STUDENT_COLS: StudentDisplayCols = {
+  subject: true,
+  modality: true,
+  topicGroup: false,
+};
+const STUDENT_COLS_KEY = "aulasync.studentTableCols";
+const STUDENT_COLS_EVENT = "aulasync:student-cols-change";
+const DEFAULT_STUDENT_COLS_JSON = JSON.stringify(DEFAULT_STUDENT_COLS);
+
+function subscribeStudentCols(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener(STUDENT_COLS_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(STUDENT_COLS_EVENT, cb);
+  };
+}
+
+function getStudentColsSnapshot(): string {
+  try {
+    return (
+      window.localStorage.getItem(STUDENT_COLS_KEY) ?? DEFAULT_STUDENT_COLS_JSON
+    );
+  } catch {
+    return DEFAULT_STUDENT_COLS_JSON;
+  }
+}
+
+function getStudentColsServerSnapshot(): string {
+  return DEFAULT_STUDENT_COLS_JSON;
+}
+
 interface ScheduleGridClientProps {
   slots: PublicAvailabilitySlot[];
   subjects: SubjectOption[];
   isAuthenticated: boolean;
   profileCompleted: boolean;
-  myBookings: { slot_id: string; session_group_id: string }[];
+  myBookings: MyBookingInfo[];
 }
 
 function formatShortHeaderDate(isoDate: string): {
@@ -152,6 +206,9 @@ function SlotBookingForm({
   const [perBlockSubjects, setPerBlockSubjects] = useState<
     Record<string, string>
   >({});
+  const [modality, setModality] = useState<"presencial" | "virtual">(
+    "presencial"
+  );
 
   const currentOption = durationOptions[selectedOptIdx] ?? durationOptions[0];
   const currentSlots = currentOption?.slots ?? [slot];
@@ -177,6 +234,39 @@ function SlotBookingForm({
         name="subject_ids"
         value={computedSubjectIds.join(",")}
       />
+      <input type="hidden" name="modality" value={modality} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-slate-700">
+          Modalidad de clase:
+        </span>
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+          <button
+            type="button"
+            onClick={() => setModality("presencial")}
+            className={
+              modality === "presencial"
+                ? "inline-flex items-center gap-1 rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-semibold text-white"
+                : "inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+            }
+          >
+            <LuUser className="h-3.5 w-3.5" />
+            <span>Presencial</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setModality("virtual")}
+            className={
+              modality === "virtual"
+                ? "inline-flex items-center gap-1 rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-semibold text-white"
+                : "inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+            }
+          >
+            <LuMonitor className="h-3.5 w-3.5" />
+            <span>Virtual</span>
+          </button>
+        </div>
+      </div>
 
       {isJoiningGroup && slot.strict_subject_id ? (
         <>
@@ -386,12 +476,40 @@ export function ScheduleGridClient({
   const [isCancelling, startCancelTransition] = useTransition();
 
   const myBookingBySlot = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, MyBookingInfo>();
     for (const b of myBookings) {
-      map.set(b.slot_id, b.session_group_id);
+      map.set(b.slot_id, b);
     }
     return map;
   }, [myBookings]);
+
+  const studentColsRaw = useSyncExternalStore(
+    subscribeStudentCols,
+    getStudentColsSnapshot,
+    getStudentColsServerSnapshot
+  );
+  let studentCols: StudentDisplayCols = DEFAULT_STUDENT_COLS;
+  try {
+    studentCols = {
+      ...DEFAULT_STUDENT_COLS,
+      ...(JSON.parse(studentColsRaw) as Partial<StudentDisplayCols>),
+    };
+  } catch {
+    studentCols = DEFAULT_STUDENT_COLS;
+  }
+
+  function toggleStudentCol(key: keyof StudentDisplayCols) {
+    const next: StudentDisplayCols = {
+      ...studentCols,
+      [key]: !studentCols[key],
+    };
+    try {
+      window.localStorage.setItem(STUDENT_COLS_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(STUDENT_COLS_EVENT));
+    } catch {
+      // Ignorar
+    }
+  }
 
   const mySlotSet = useMemo(
     () => new Set(myBookings.map((b) => b.slot_id)),
@@ -536,6 +654,54 @@ export function ScheduleGridClient({
         </div>
       ) : null}
 
+      {/* Aviso claro de confirmación obligatoria */}
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
+        <LuInfo className="mt-0.5 h-4 w-4 shrink-0" />
+        <p>
+          <strong>Confirmación obligatoria de reservas:</strong> todas las
+          clases reservadas deben confirmarse antes del horario acordado.
+          Recibirás un aviso automático por{" "}
+          <strong>correo electrónico</strong> (con botones para confirmar o
+          liberar tu lugar) y también podés confirmar directamente por{" "}
+          <strong>WhatsApp</strong> con el docente.
+        </p>
+      </div>
+
+      {isAuthenticated && myBookings.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
+          <span className="font-medium text-slate-600">
+            Mostrar en mis turnos:
+          </span>
+          <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+            <input
+              type="checkbox"
+              checked={studentCols.subject}
+              onChange={() => toggleStudentCol("subject")}
+              className="rounded border-slate-300"
+            />
+            Materia
+          </label>
+          <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+            <input
+              type="checkbox"
+              checked={studentCols.modality}
+              onChange={() => toggleStudentCol("modality")}
+              className="rounded border-slate-300"
+            />
+            Modalidad (Presencial / Virtual)
+          </label>
+          <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+            <input
+              type="checkbox"
+              checked={studentCols.topicGroup}
+              onChange={() => toggleStudentCol("topicGroup")}
+              className="rounded border-slate-300"
+            />
+            Tema / Grupo
+          </label>
+        </div>
+      ) : null}
+
       {Object.keys(grouped).length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600">
           No hay franjas horarias publicadas para este filtro en los próximos
@@ -671,9 +837,27 @@ export function ScheduleGridClient({
                       }
 
                       if (alreadyMine) {
-                        const mySessionId = myBookingBySlot.get(
-                          cellSlot.slot_id
-                        );
+                        const myBooking = myBookingBySlot.get(cellSlot.slot_id);
+                        const mySessionId = myBooking?.session_group_id;
+                        const extraParts: string[] = [];
+                        if (studentCols.subject && myBooking?.subject_name) {
+                          extraParts.push(myBooking.subject_name);
+                        }
+                        if (studentCols.modality && myBooking) {
+                          extraParts.push(
+                            myBooking.modality === "virtual"
+                              ? "Virtual"
+                              : "Presencial"
+                          );
+                        }
+                        const topicGroupText =
+                          studentCols.topicGroup &&
+                          (myBooking?.topic || myBooking?.group_code)
+                            ? [myBooking?.group_code, myBooking?.topic]
+                                .filter(Boolean)
+                                .join(" · ")
+                            : null;
+
                         return (
                           <td key={dateIso} className="px-1.5 py-1.5 text-center">
                             <button
@@ -688,9 +872,19 @@ export function ScheduleGridClient({
                                 }
                               }}
                               title="Hacé clic para cancelar tu reserva"
-                              className="inline-block w-full rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white shadow-xs ring-1 ring-emerald-700/20 transition-colors hover:bg-red-600 dark:bg-[#6EE7B7] dark:text-[#052E22] dark:ring-[#6EE7B7]/40 dark:hover:bg-red-500 dark:hover:text-white"
+                              className="inline-flex w-full flex-col items-center justify-center rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white shadow-xs ring-1 ring-emerald-700/20 transition-colors hover:bg-red-600 dark:bg-[#6EE7B7] dark:text-[#052E22] dark:ring-[#6EE7B7]/40 dark:hover:bg-red-500 dark:hover:text-white"
                             >
-                              Tu turno ×
+                              <span>Tu turno ×</span>
+                              {extraParts.length > 0 ? (
+                                <span className="truncate text-[10px] font-medium opacity-90">
+                                  {extraParts.join(" · ")}
+                                </span>
+                              ) : null}
+                              {topicGroupText ? (
+                                <span className="truncate text-[10px] font-normal opacity-80">
+                                  {topicGroupText}
+                                </span>
+                              ) : null}
                             </button>
                           </td>
                         );
@@ -838,6 +1032,42 @@ export function ScheduleGridClient({
                             </span>
                           </div>
 
+                          {alreadyMine ? (
+                            (() => {
+                              const myBooking = myBookingBySlot.get(
+                                slot.slot_id
+                              );
+                              if (!myBooking) return null;
+                              const parts: string[] = [];
+                              if (studentCols.subject && myBooking.subject_name) {
+                                parts.push(myBooking.subject_name);
+                              }
+                              if (studentCols.modality) {
+                                parts.push(
+                                  myBooking.modality === "virtual"
+                                    ? "Virtual"
+                                    : "Presencial"
+                                );
+                              }
+                              if (
+                                studentCols.topicGroup &&
+                                (myBooking.group_code || myBooking.topic)
+                              ) {
+                                parts.push(
+                                  [myBooking.group_code, myBooking.topic]
+                                    .filter(Boolean)
+                                    .join(" · ")
+                                );
+                              }
+                              if (parts.length === 0) return null;
+                              return (
+                                <p className="text-xs font-medium text-[#0F766E]">
+                                  Tu reserva: {parts.join(" · ")}
+                                </p>
+                              );
+                            })()
+                          ) : null}
+
                           {canJoinGroup && slot.strict_topic ? (
                             <p className="text-xs text-slate-500">
                               Tema del grupo: {slot.strict_topic}
@@ -850,7 +1080,7 @@ export function ScheduleGridClient({
                             (() => {
                               const mySessionId = myBookingBySlot.get(
                                 slot.slot_id
-                              );
+                              )?.session_group_id;
                               if (!mySessionId) return null;
                               return (
                                 <button

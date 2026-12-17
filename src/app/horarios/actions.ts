@@ -34,6 +34,8 @@ export async function bookSlotAction(
 
   const groupCode = String(formData.get("group_code") ?? "").trim();
   const topic = String(formData.get("topic") ?? "").trim();
+  const modalityRaw = String(formData.get("modality") ?? "presencial").trim();
+  const modality = modalityRaw === "virtual" ? "virtual" : "presencial";
 
   if (slotIds.length === 0) {
     return { error: "Seleccioná una duración válida antes de confirmar." };
@@ -49,6 +51,7 @@ export async function bookSlotAction(
     p_subject_ids: subjectIds,
     p_group_code: groupCode || undefined,
     p_topic: topic || undefined,
+    p_modality: modality,
   });
 
   if (error) {

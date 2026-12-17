@@ -19,3 +19,10 @@ El sistema SHALL permitir al Administrador crear, editar, reordenar, activar/des
 #### Scenario: Docente marca una tarifa como base por hora
 - **WHEN** el Administrador designa una tarifa de clase individual como tarifa base sugerida
 - **THEN** el sistema marca `is_default_base_rate = true` en ese ítem y desmarca automáticamente cualquier tarifa base anterior
+
+### Requirement: Campos de texto multilínea amplios para descripciones y condiciones de tarifas
+El sistema SHALL proveer controles `<textarea>` amplios y redimensionables para **Descripción** y **Condiciones** al crear o editar tarifas en `/admin/precios`, preservando saltos de línea al mostrarse en la cartelera `/precios`.
+
+#### Scenario: Docente redacta condiciones extensas en una promoción
+- **WHEN** el Administrador escribe una descripción y condiciones de múltiples líneas en `/admin/precios`
+- **THEN** puede visualizar el texto completo cómodamente sin truncamiento y la cartelera `/precios` respeta los saltos de línea

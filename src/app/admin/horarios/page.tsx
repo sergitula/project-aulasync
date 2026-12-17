@@ -71,6 +71,7 @@ async function AdminScheduleContent() {
           session_group_id,
           confirmation_sent_at,
           status,
+          modality,
           group_code,
           topic,
           is_admin_exception,

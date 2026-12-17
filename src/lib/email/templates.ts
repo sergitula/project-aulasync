@@ -19,10 +19,17 @@ export function buildConfirmationReminderEmail(params: {
   startTime: string;
   endTime: string;
   subjectsSummary: string;
+  modality?: "presencial" | "virtual" | null;
   topic?: string | null;
   confirmUrl: string;
   cancelUrl: string;
 }) {
+  const modalityLabel =
+    params.modality === "virtual"
+      ? "Virtual"
+      : params.modality === "presencial"
+        ? "Presencial"
+        : null;
   const dateLabel = formatIsoDateLong(params.slotDate);
   const durationMin =
     timeToMinutes(params.endTime) - timeToMinutes(params.startTime);
@@ -42,6 +49,7 @@ export function buildConfirmationReminderEmail(params: {
         <div><strong>Fecha:</strong> ${escapeHtml(dateLabel)}</div>
         <div><strong>Horario:</strong> ${escapeHtml(timeLabel)}</div>
         <div><strong>Materia(s):</strong> ${escapeHtml(params.subjectsSummary)}</div>
+        ${modalityLabel ? `<div><strong>Modalidad:</strong> ${escapeHtml(modalityLabel)}</div>` : ""}
         ${params.topic ? `<div><strong>Tema:</strong> ${escapeHtml(params.topic)}</div>` : ""}
       </div>
       <p style="font-size: 14px; color: #334155; margin: 0 0 16px;">
@@ -66,6 +74,7 @@ export function buildConfirmationReminderEmail(params: {
     `Fecha: ${dateLabel}`,
     `Horario: ${timeLabel}`,
     `Materia(s): ${params.subjectsSummary}`,
+    modalityLabel ? `Modalidad: ${modalityLabel}` : null,
     params.topic ? `Tema: ${params.topic}` : null,
     "",
     `Confirmo asistencia: ${params.confirmUrl}`,

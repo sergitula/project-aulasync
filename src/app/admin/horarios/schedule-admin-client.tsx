@@ -56,6 +56,7 @@ export interface AdminSlotBooking {
   session_group_id: string;
   confirmation_sent_at: string | null;
   status: Database["public"]["Enums"]["booking_status"];
+  modality: string;
   group_code: string | null;
   topic: string | null;
   is_admin_exception: boolean;
@@ -111,12 +112,14 @@ interface ScheduleAdminClientProps {
 interface TableDisplayCols {
   name: boolean;
   subject: boolean;
+  modality: boolean;
   groupTopic: boolean;
 }
 
 const DEFAULT_TABLE_COLS: TableDisplayCols = {
   name: true,
   subject: false,
+  modality: true,
   groupTopic: false,
 };
 
@@ -346,6 +349,9 @@ function BookingRowItem({
             <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
               {formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)} ·{" "}
               {formatDurationMinutes(totalSessionMinutes)}
+            </span>
+            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#1E3A8A]">
+              {booking.modality === "virtual" ? "Virtual" : "Presencial"}
             </span>
             {booking.group_code ? (
               <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] text-slate-700">
@@ -913,6 +919,9 @@ function AdminSlotCard({
                       {formatTimeShort(compStart)}–{formatTimeShort(compEnd)} ·{" "}
                       {formatDurationMinutes(compMinutes)}
                     </span>
+                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#1E3A8A]">
+                      {b.modality === "virtual" ? "Virtual" : "Presencial"}
+                    </span>
                     {b.group_code ? (
                       <span className="rounded bg-white/80 px-1.5 py-0.5 text-[11px] text-slate-700">
                         Grupo: {b.group_code}
@@ -1068,6 +1077,19 @@ function AdminSlotCard({
                     {sub.name}
                   </option>
                 ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600">
+                Modalidad
+              </label>
+              <select
+                name="modality"
+                defaultValue="presencial"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                <option value="presencial">Presencial</option>
+                <option value="virtual">Virtual</option>
               </select>
             </div>
             <div>
@@ -1353,6 +1375,9 @@ export function ScheduleAdminClient({
     | null
   >(null);
   const [agendaView, setAgendaView] = useState<"list" | "table">("list");
+  const [agendaShiftFilter, setAgendaShiftFilter] = useState<
+    "all" | "morning" | "afternoon"
+  >("all");
   const [showPastSlots, setShowPastSlots] = useState(false);
   const [agendaWeekPage, setAgendaWeekPage] = useState(0);
   const [selectedTableSlotId, setSelectedTableSlotId] = useState<string | null>(
@@ -1396,7 +1421,7 @@ export function ScheduleAdminClient({
   const [rangeEnd, setRangeEnd] = useState("18:00");
   const [rangeReason, setRangeReason] = useState("");
 
-  const visibleSlots = useMemo(() => {
+  const nonPastSlots = useMemo(() => {
     if (showPastSlots) return slots;
     return slots.filter(
       (s) =>
@@ -1405,7 +1430,12 @@ export function ScheduleAdminClient({
     );
   }, [slots, showPastSlots, todayIso, nowTimeShort]);
 
-  const hiddenPastCount = slots.length - visibleSlots.length;
+  const hiddenPastCount = slots.length - nonPastSlots.length;
+
+  const visibleSlots = useMemo(() => {
+    if (agendaShiftFilter === "all") return nonPastSlots;
+    return nonPastSlots.filter((s) => s.shift === agendaShiftFilter);
+  }, [nonPastSlots, agendaShiftFilter]);
 
   const groupedSlots = useMemo(() => {
     return visibleSlots.reduce<Record<string, AdminSlotWithBookings[]>>(
@@ -1857,12 +1887,29 @@ export function ScheduleAdminClient({
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-xs text-slate-600">
-                    {agendaView === "table"
-                      ? "Tocá cualquier celda de la tabla para inscribir, marcar dictada, enviar recordatorio o bloquear."
-                      : "Mostrando franjas activas."}
-                  </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                    {(
+                      [
+                        { id: "all", label: "Todos" },
+                        { id: "morning", label: "Mañana" },
+                        { id: "afternoon", label: "Tarde" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setAgendaShiftFilter(opt.id)}
+                        className={
+                          agendaShiftFilter === opt.id
+                            ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
+                            : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                   {hiddenPastCount > 0 || showPastSlots ? (
                     <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <input
@@ -1928,6 +1975,15 @@ export function ScheduleAdminClient({
                           className="rounded border-slate-300"
                         />
                         Materia
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={tableCols.modality}
+                          onChange={() => toggleTableCol("modality")}
+                          className="rounded border-slate-300"
+                        />
+                        Modalidad (Presencial / Virtual)
                       </label>
                       <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
                         <input
@@ -2086,6 +2142,13 @@ export function ScheduleAdminClient({
                                 }
                                 if (tableCols.subject && first.subject?.name) {
                                   lines.push(first.subject.name);
+                                }
+                                if (tableCols.modality) {
+                                  lines.push(
+                                    first.modality === "virtual"
+                                      ? "Virtual"
+                                      : "Presencial"
+                                  );
                                 }
                                 if (
                                   tableCols.groupTopic &&

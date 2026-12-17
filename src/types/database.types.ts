@@ -61,6 +61,7 @@ export type Database = {
           group_code: string | null
           id: string
           is_admin_exception: boolean
+          modality: string
           session_group_id: string
           slot_id: string
           status: Database["public"]["Enums"]["booking_status"]
@@ -79,6 +80,7 @@ export type Database = {
           group_code?: string | null
           id?: string
           is_admin_exception?: boolean
+          modality?: string
           session_group_id?: string
           slot_id: string
           status?: Database["public"]["Enums"]["booking_status"]
@@ -96,6 +98,7 @@ export type Database = {
           group_code?: string | null
           id?: string
           is_admin_exception?: boolean
+          modality?: string
           session_group_id?: string
           slot_id?: string
           status?: Database["public"]["Enums"]["booking_status"]
@@ -463,6 +466,7 @@ export type Database = {
         Args: {
           p_group_code?: string
           p_is_exception?: boolean
+          p_modality?: string
           p_slot_ids: string[]
           p_student_id: string
           p_subject_id: string
@@ -544,6 +548,7 @@ export type Database = {
       book_consecutive_slots_multi: {
         Args: {
           p_group_code?: string
+          p_modality?: string
           p_slot_ids: string[]
           p_subject_ids: string[]
           p_topic?: string

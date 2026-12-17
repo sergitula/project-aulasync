@@ -42,6 +42,7 @@ interface RawStudentBooking {
   id: string;
   session_group_id: string;
   status: string;
+  modality: string;
   group_code: string | null;
   topic: string | null;
   slot: {
@@ -58,6 +59,7 @@ interface RawStudentBooking {
 interface GroupedSession {
   sessionGroupId: string;
   status: string;
+  modality: "presencial" | "virtual";
   slotDate: string | null;
   startTime: string | null;
   endTime: string | null;
@@ -101,6 +103,7 @@ function groupBookingsIntoSessions(items: RawStudentBooking[]): GroupedSession[]
     sessions.push({
       sessionGroupId: first.session_group_id,
       status: first.status,
+      modality: first.modality === "virtual" ? "virtual" : "presencial",
       slotDate: first.slot?.slot_date ?? null,
       startTime,
       endTime,
@@ -130,6 +133,7 @@ async function MyClassesContent() {
       id,
       session_group_id,
       status,
+      modality,
       group_code,
       topic,
       slot:schedule_slots!bookings_slot_id_fkey (
@@ -233,6 +237,11 @@ async function MyClassesContent() {
                           >
                             {statusInfo.label}
                           </span>
+                          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#1E3A8A]">
+                            {session.modality === "virtual"
+                              ? "Virtual"
+                              : "Presencial"}
+                          </span>
                         </div>
                         <p className="text-xs text-slate-600">
                           {session.subjectName}
@@ -300,6 +309,11 @@ async function MyClassesContent() {
                             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusInfo.className}`}
                           >
                             {statusInfo.label}
+                          </span>
+                          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#1E3A8A]">
+                            {session.modality === "virtual"
+                              ? "Virtual"
+                              : "Presencial"}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500">
