@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import { formatCurrency } from "@/lib/format-currency";
@@ -160,13 +161,35 @@ export function PricingManager({
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<PricingRow | null>(
     null
   );
+  const [showCreateForm, setShowCreateForm] = useState(items.length === 0);
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900">
-          Publicar nueva tarifa o promoción
-        </h2>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setShowCreateForm((v) => !v)}
+          className={
+            showCreateForm
+              ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+              : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
+          }
+        >
+          <LuPlus className="h-4 w-4" />
+          <span>Publicar nueva tarifa o promoción</span>
+          <LuChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              showCreateForm ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+      </div>
+
+      {showCreateForm ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Publicar nueva tarifa o promoción
+          </h2>
         <p className="mt-1 text-sm text-slate-600">
           Los ítems activos se muestran en la cartelera pública `/precios`. La
           tarifa marcada como <strong>Tarifa base por hora</strong> se sugiere
@@ -279,7 +302,8 @@ export function PricingManager({
             {isPending ? "Publicando..." : "Publicar tarifa"}
           </button>
         </form>
-      </section>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="border-b border-slate-200 px-6 py-4">
