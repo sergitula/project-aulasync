@@ -80,6 +80,7 @@ interface ScheduleGridClientProps {
   subjects: SubjectOption[];
   isAuthenticated: boolean;
   profileCompleted: boolean;
+  canBook: boolean;
   myBookings: MyBookingInfo[];
 }
 
@@ -461,6 +462,7 @@ export function ScheduleGridClient({
   subjects,
   isAuthenticated,
   profileCompleted,
+  canBook,
   myBookings,
 }: ScheduleGridClientProps) {
   const [viewMode, setViewMode] = useState<"list" | "table">("list");
@@ -652,6 +654,18 @@ export function ScheduleGridClient({
           </Link>{" "}
           antes de confirmar una reserva.
         </div>
+      ) : !canBook ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3.5 text-sm leading-relaxed text-amber-900">
+          <p className="font-semibold">
+            Tu cuenta está registrada y pendiente de alta docente.
+          </p>
+          <p className="mt-0.5 text-xs">
+            Para poder reservar turnos online es necesario que el docente dé el
+            alta a tu cuenta (tras tu primera clase presencial o coordinación
+            previa). Mientras tanto, podés consultar los horarios disponibles y
+            las tarifas vigentes.
+          </p>
+        </div>
       ) : null}
 
       {/* Aviso claro de confirmación obligatoria */}
@@ -742,7 +756,7 @@ export function ScheduleGridClient({
             </div>
           ) : null}
 
-          {activeSlotInfo && isAuthenticated && profileCompleted ? (
+          {activeSlotInfo && isAuthenticated && profileCompleted && canBook ? (
             <div className="rounded-2xl border border-[#1E3A8A]/30 bg-white p-4 shadow-xs">
               <p className="mb-2 text-xs font-semibold capitalize text-[#1E3A8A]">
                 Reservando el {formatIsoDateLong(activeSlotInfo.dateIso)} desde{" "}
@@ -915,6 +929,19 @@ export function ScheduleGridClient({
                             >
                               {cellLabel}
                             </Link>
+                          </td>
+                        );
+                      }
+
+                      if (!canBook) {
+                        return (
+                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                            <span
+                              title="Requiere alta docente para reservar"
+                              className="inline-block w-full rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#0F766E] opacity-80"
+                            >
+                              {cellLabel}
+                            </span>
                           </td>
                         );
                       }
@@ -1099,21 +1126,27 @@ export function ScheduleGridClient({
                             })()
                           ) : isBookable ? (
                             isAuthenticated && profileCompleted ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveSlotId(
-                                    activeSlotId === slot.slot_id
-                                      ? null
-                                      : slot.slot_id
-                                  )
-                                }
-                                className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#172554]"
-                              >
-                                {canJoinGroup
-                                  ? "Unirme a este grupo"
-                                  : "Reservar desde aquí"}
-                              </button>
+                              canBook ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveSlotId(
+                                      activeSlotId === slot.slot_id
+                                        ? null
+                                        : slot.slot_id
+                                    )
+                                  }
+                                  className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#172554]"
+                                >
+                                  {canJoinGroup
+                                    ? "Unirme a este grupo"
+                                    : "Reservar desde aquí"}
+                                </button>
+                              ) : (
+                                <span className="inline-block rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
+                                  Requiere alta docente
+                                </span>
+                              )
                             ) : (
                               <Link
                                 href={

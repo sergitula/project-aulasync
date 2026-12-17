@@ -28,27 +28,39 @@ async function AdminDashboardContent() {
   );
   const weekIso = addDaysIso(todayIso, 7);
 
-  const [studentsCount, subjectsCount, upcomingSlotsCount, activeBookingsRes] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "student"),
-      supabase
-        .from("subjects")
-        .select("id", { count: "exact", head: true })
-        .eq("is_active", true),
-      supabase
-        .from("schedule_slots")
-        .select("id", { count: "exact", head: true })
-        .gte("slot_date", todayIso)
-        .lte("slot_date", weekIso)
-        .eq("is_blocked", false),
-      supabase
-        .from("bookings")
-        .select("session_group_id")
-        .in("status", ["booked", "confirmed"]),
-    ]);
+  const [
+    studentsCount,
+    pendingApprovalCount,
+    subjectsCount,
+    upcomingSlotsCount,
+    activeBookingsRes,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "student")
+      .eq("is_active", true),
+    supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "student")
+      .eq("is_active", true)
+      .eq("can_book", false),
+    supabase
+      .from("subjects")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true),
+    supabase
+      .from("schedule_slots")
+      .select("id", { count: "exact", head: true })
+      .gte("slot_date", todayIso)
+      .lte("slot_date", weekIso)
+      .eq("is_blocked", false),
+    supabase
+      .from("bookings")
+      .select("session_group_id")
+      .in("status", ["booked", "confirmed"]),
+  ]);
 
   const activeSessionsCount = new Set(
     (activeBookingsRes.data ?? []).map((b) => b.session_group_id)
@@ -112,6 +124,22 @@ async function AdminDashboardContent() {
             .
           </p>
         </div>
+
+        {(pendingApprovalCount.count ?? 0) > 0 ? (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 text-sm text-amber-900">
+            <p>
+              Tenés{" "}
+              <strong>{pendingApprovalCount.count} alumno(s)</strong>{" "}
+              pendiente(s) de alta docente para poder reservar turnos online.
+            </p>
+            <Link
+              href="/admin/alumnos"
+              className="rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              Revisar en Alumnos
+            </Link>
+          </div>
+        ) : null}
 
         <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">

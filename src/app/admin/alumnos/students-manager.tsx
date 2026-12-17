@@ -3,6 +3,8 @@
 import { useActionState, useMemo, useState } from "react";
 import {
   LuArchive,
+  LuCircleCheck,
+  LuCirclePause,
   LuRotateCcw,
   LuTrash2,
   LuUserCheck,
@@ -14,6 +16,7 @@ import {
   createManualStudent,
   deleteStudentByAdmin,
   toggleStudentActiveByAdmin,
+  toggleStudentCanBookByAdmin,
   updateStudentByAdmin,
   type StudentActionState,
 } from "./actions";
@@ -31,7 +34,12 @@ export interface StudentWithActivity {
   canHardDelete: boolean;
 }
 
-type StatusFilter = "active" | "inactive_30" | "archived" | "all";
+type StatusFilter =
+  | "active"
+  | "pending_approval"
+  | "inactive_30"
+  | "archived"
+  | "all";
 
 function formatInactivityText(item: StudentWithActivity): {
   label: string;
@@ -212,6 +220,10 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
     StudentActionState,
     FormData
   >(toggleStudentActiveByAdmin, {});
+  const [canBookState, canBookAction, isTogglingCanBook] = useActionState<
+    StudentActionState,
+    FormData
+  >(toggleStudentCanBookByAdmin, {});
 
   const fullName =
     student.first_name || student.last_name
@@ -237,6 +249,17 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
             >
               {student.auth_user_id ? "Google" : "Manual"}
             </span>
+            {student.is_active ? (
+              <span
+                className={
+                  student.can_book
+                    ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
+                    : "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900"
+                }
+              >
+                {student.can_book ? "Habilitado para reservar" : "Pendiente de alta"}
+              </span>
+            ) : null}
             <span
               className={
                 inactivity.tone === "archived"
@@ -261,6 +284,42 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {student.is_active ? (
+            <form action={canBookAction}>
+              <input type="hidden" name="id" value={student.id} />
+              <input
+                type="hidden"
+                name="next_can_book"
+                value={String(!student.can_book)}
+              />
+              <button
+                type="submit"
+                disabled={isTogglingCanBook}
+                className={
+                  student.can_book
+                    ? "inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+                    : "inline-flex items-center gap-1 rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
+                }
+              >
+                {student.can_book ? (
+                  <>
+                    <LuCirclePause className="h-3.5 w-3.5" />
+                    <span>Pausar reservas</span>
+                  </>
+                ) : (
+                  <>
+                    <LuCircleCheck className="h-3.5 w-3.5" />
+                    <span>
+                      {isTogglingCanBook
+                        ? "Habilitando..."
+                        : "Dar alta (habilitar)"}
+                    </span>
+                  </>
+                )}
+              </button>
+            </form>
+          ) : null}
+
           <button
             type="button"
             onClick={() => {
@@ -321,6 +380,12 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
       ) : null}
       {toggleState.success ? (
         <p className="mt-2 text-xs text-[#0F766E]">{toggleState.success}</p>
+      ) : null}
+      {canBookState.error ? (
+        <p className="mt-2 text-xs text-red-700">{canBookState.error}</p>
+      ) : null}
+      {canBookState.success ? (
+        <p className="mt-2 text-xs text-[#0F766E]">{canBookState.success}</p>
       ) : null}
 
       <ConfirmModal
@@ -394,6 +459,7 @@ export function StudentsManager({
 
   const counts = useMemo(() => {
     let active = 0;
+    let pendingApproval = 0;
     let inactive30 = 0;
     let archived = 0;
     for (const s of students) {
@@ -401,16 +467,23 @@ export function StudentsManager({
         archived += 1;
       } else {
         active += 1;
+        if (!s.profile.can_book) pendingApproval += 1;
         if (s.daysInactive >= 30) inactive30 += 1;
       }
     }
-    return { active, inactive30, archived, all: students.length };
+    return { active, pendingApproval, inactive30, archived, all: students.length };
   }, [students]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return students.filter((item) => {
       if (statusFilter === "active" && !item.profile.is_active) return false;
+      if (
+        statusFilter === "pending_approval" &&
+        (!item.profile.is_active || item.profile.can_book)
+      ) {
+        return false;
+      }
       if (
         statusFilter === "inactive_30" &&
         (!item.profile.is_active || item.daysInactive < 30)
@@ -580,6 +653,13 @@ export function StudentsManager({
               className={pillCls(statusFilter === "active")}
             >
               Activos ({counts.active})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("pending_approval")}
+              className={pillCls(statusFilter === "pending_approval")}
+            >
+              Pendientes de alta ({counts.pendingApproval})
             </button>
             <button
               type="button"

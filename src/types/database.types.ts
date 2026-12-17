@@ -285,6 +285,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           auth_user_id: string | null
+          can_book: boolean
           created_at: string
           email: string | null
           first_name: string | null
@@ -301,6 +302,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           auth_user_id?: string | null
+          can_book?: boolean
           created_at?: string
           email?: string | null
           first_name?: string | null
@@ -316,6 +318,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           auth_user_id?: string | null
+          can_book?: boolean
           created_at?: string
           email?: string | null
           first_name?: string | null

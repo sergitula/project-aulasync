@@ -46,6 +46,7 @@ export async function createManualStudent(
     teacher_notes: teacherNotes || null,
     role: "student",
     profile_completed: true,
+    can_book: true,
   });
 
   if (error) {
@@ -214,4 +215,39 @@ export async function deleteStudentByAdmin(
   revalidatePath("/admin");
 
   return { success: "Alumno eliminado definitivamente." };
+}
+
+export async function toggleStudentCanBookByAdmin(
+  _prev: StudentActionState,
+  formData: FormData
+): Promise<StudentActionState> {
+  const { supabase } = await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const nextCanBook = formData.get("next_can_book") === "true";
+
+  if (!id) {
+    return { error: "No se identificó el alumno." };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ can_book: nextCanBook })
+    .eq("id", id)
+    .eq("role", "student");
+
+  if (error) {
+    return {
+      error: "No se pudo actualizar el permiso de reservas del alumno.",
+    };
+  }
+
+  revalidatePath("/admin/alumnos");
+  revalidatePath("/admin");
+  revalidatePath("/horarios");
+
+  return {
+    success: nextCanBook
+      ? "Alumno habilitado para reservar turnos online."
+      : "Permiso de reservas pausado para este alumno.",
+  };
 }
