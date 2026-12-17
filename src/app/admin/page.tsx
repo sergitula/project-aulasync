@@ -633,7 +633,7 @@ async function AdminDashboardContent() {
               ) : null}
 
               {pastUnclosedSessions.length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-3 text-xs text-rose-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-3 text-xs text-red-900">
                   <p>
                     <strong>{pastUnclosedSessions.length} clase(s)</strong> ya
                     pasaron y todavía no fueron marcadas como{" "}
@@ -649,9 +649,9 @@ async function AdminDashboardContent() {
               ) : null}
 
               {topDebtors.length > 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-800">
+                    <p className="text-xs font-semibold text-slate-900">
                       Mayores saldos pendientes
                     </p>
                     <Link

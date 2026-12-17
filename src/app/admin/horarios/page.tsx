@@ -30,6 +30,8 @@ async function AdminScheduleContent() {
     confirmation_lead_minutes: 120,
     reminder_dispatch_mode: "automatic",
     earnings_reset_at: null,
+    teacher_display_name: "Franco Tula",
+    teacher_whatsapp: null,
     timezone: "America/Argentina/Buenos_Aires",
     currency: "ARS",
     updated_at: new Date().toISOString(),

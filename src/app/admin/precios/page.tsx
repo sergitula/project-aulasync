@@ -9,7 +9,11 @@ async function AdminPricingContent() {
   const { supabase } = await requireAdmin();
 
   const [settingsRes, itemsRes] = await Promise.all([
-    supabase.from("app_settings").select("currency").eq("id", 1).single(),
+    supabase
+      .from("app_settings")
+      .select("currency, teacher_display_name, teacher_whatsapp")
+      .eq("id", 1)
+      .single(),
     supabase
       .from("pricing_items")
       .select("*")
@@ -34,6 +38,10 @@ async function AdminPricingContent() {
         <PricingManager
           items={itemsRes.data ?? []}
           currency={settingsRes.data?.currency ?? "ARS"}
+          teacherDisplayName={
+            settingsRes.data?.teacher_display_name ?? "Franco Tula"
+          }
+          teacherWhatsapp={settingsRes.data?.teacher_whatsapp ?? ""}
         />
       </main>
     </>
