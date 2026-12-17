@@ -105,6 +105,11 @@ async function PublicScheduleContent() {
           subjects={subjectsRes.data ?? []}
           isAuthenticated={Boolean(user)}
           profileCompleted={Boolean(profile?.profile_completed)}
+          canBook={
+            profile
+              ? profile.role === "admin" || Boolean(profile.can_book)
+              : false
+          }
           myBookings={myBookings}
         />
       </main>

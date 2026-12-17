@@ -47,3 +47,10 @@ El sistema SHALL renderizar el Modo Claro con una paleta cálida y suave (sin bl
 #### Scenario: Alumno visualiza sus turnos reservados y alterna a Modo Claro
 - **WHEN** un alumno con reservas activas abre `/horarios` en Modo Oscuro o Modo Claro
 - **THEN** sus turnos reservados resaltan con relleno sólido de alto contraste frente a los horarios libres y el Modo Claro utiliza tonos cálidos suaves
+
+### Requirement: Favicon oficial de AulaSync en pestañas del navegador
+El sistema SHALL reemplazar el favicon por defecto de Next.js por un ícono SVG (`src/app/icon.svg`) coherente con el logotipo de AulaSync.
+
+#### Scenario: Usuario abre AulaSync en el navegador
+- **WHEN** un visitante abre cualquier ruta de la plataforma
+- **THEN** la pestaña del navegador muestra el ícono del logotipo de AulaSync en lugar de la "N" de Next.js

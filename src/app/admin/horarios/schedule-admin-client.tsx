@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
+import { LuChevronDown, LuPlus, LuSlidersHorizontal } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import {
@@ -149,6 +150,48 @@ function getTableColsSnapshot(): string {
 
 function getTableColsServerSnapshot(): string {
   return DEFAULT_TABLE_COLS_JSON;
+}
+
+const STUDENT_PALETTES = [
+  {
+    pill: "border border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-sky-200",
+    rowBorder: "border-l-4 border-l-sky-500",
+    cell: "bg-sky-100 text-sky-900 hover:bg-sky-200 dark:bg-sky-500/20 dark:text-sky-200 dark:hover:bg-sky-500/30",
+  },
+  {
+    pill: "border border-violet-300 bg-violet-100 text-violet-900 dark:border-violet-400/40 dark:bg-violet-500/20 dark:text-violet-200",
+    rowBorder: "border-l-4 border-l-violet-500",
+    cell: "bg-violet-100 text-violet-900 hover:bg-violet-200 dark:bg-violet-500/20 dark:text-violet-200 dark:hover:bg-violet-500/30",
+  },
+  {
+    pill: "border border-fuchsia-300 bg-fuchsia-100 text-fuchsia-900 dark:border-fuchsia-400/40 dark:bg-fuchsia-500/20 dark:text-fuchsia-200",
+    rowBorder: "border-l-4 border-l-fuchsia-500",
+    cell: "bg-fuchsia-100 text-fuchsia-900 hover:bg-fuchsia-200 dark:bg-fuchsia-500/20 dark:text-fuchsia-200 dark:hover:bg-fuchsia-500/30",
+  },
+  {
+    pill: "border border-orange-300 bg-orange-100 text-orange-900 dark:border-orange-400/40 dark:bg-orange-500/20 dark:text-orange-200",
+    rowBorder: "border-l-4 border-l-orange-500",
+    cell: "bg-orange-100 text-orange-900 hover:bg-orange-200 dark:bg-orange-500/20 dark:text-orange-200 dark:hover:bg-orange-500/30",
+  },
+  {
+    pill: "border border-cyan-300 bg-cyan-100 text-cyan-900 dark:border-cyan-400/40 dark:bg-cyan-500/20 dark:text-cyan-200",
+    rowBorder: "border-l-4 border-l-cyan-500",
+    cell: "bg-cyan-100 text-cyan-900 hover:bg-cyan-200 dark:bg-cyan-500/20 dark:text-cyan-200 dark:hover:bg-cyan-500/30",
+  },
+  {
+    pill: "border border-indigo-300 bg-indigo-100 text-indigo-900 dark:border-indigo-400/40 dark:bg-indigo-500/20 dark:text-indigo-200",
+    rowBorder: "border-l-4 border-l-indigo-500",
+    cell: "bg-indigo-100 text-indigo-900 hover:bg-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-200 dark:hover:bg-indigo-500/30",
+  },
+] as const;
+
+function getStudentPalette(studentId: string | undefined) {
+  if (!studentId) return STUDENT_PALETTES[0];
+  let hash = 0;
+  for (let i = 0; i < studentId.length; i++) {
+    hash = (hash * 31 + studentId.charCodeAt(i)) >>> 0;
+  }
+  return STUDENT_PALETTES[hash % STUDENT_PALETTES.length];
 }
 
 function shortStudentName(
@@ -337,8 +380,12 @@ function BookingRowItem({
     setCustomNote(null);
   }
 
+  const accent = getStudentPalette(booking.student?.id);
+
   return (
-    <li className="space-y-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs">
+    <li
+      className={`space-y-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs ${accent.rowBorder}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -346,7 +393,9 @@ function BookingRowItem({
             <span className="text-slate-600">
               {booking.subject?.name ?? "Materia"}
             </span>
-            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+            <span
+              className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${accent.pill}`}
+            >
               {formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)} ·{" "}
               {formatDurationMinutes(totalSessionMinutes)}
             </span>
@@ -897,14 +946,15 @@ function AdminSlotCard({
             const compMinutes =
               timeToMinutes(compEnd) - timeToMinutes(compStart);
             const chargedAmount = chargeBySession[b.session_group_id];
+            const compAccent = getStudentPalette(b.student?.id);
 
             return (
               <li
                 key={b.id}
                 className={
                   isTaught
-                    ? "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs"
-                    : "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs"
+                    ? `flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs ${compAccent.rowBorder}`
+                    : `flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs ${compAccent.rowBorder}`
                 }
               >
                 <div className="space-y-0.5">
@@ -915,7 +965,9 @@ function AdminSlotCard({
                     <span className="text-slate-700">
                       {b.subject?.name ?? "Materia"}
                     </span>
-                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
+                    <span
+                      className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${compAccent.pill}`}
+                    >
                       {formatTimeShort(compStart)}–{formatTimeShort(compEnd)} ·{" "}
                       {formatDurationMinutes(compMinutes)}
                     </span>
@@ -1375,6 +1427,9 @@ export function ScheduleAdminClient({
     | null
   >(null);
   const [agendaView, setAgendaView] = useState<"list" | "table">("list");
+  const [openToolPanel, setOpenToolPanel] = useState<
+    "none" | "single" | "range"
+  >("none");
   const [agendaShiftFilter, setAgendaShiftFilter] = useState<
     "all" | "morning" | "afternoon"
   >("all");
@@ -1521,11 +1576,55 @@ export function ScheduleAdminClient({
 
       {/* TAB 1: AGENDA */}
       {tab === "agenda" ? (
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">
-              Agregar franja puntual
-            </h2>
+        <div className="space-y-5">
+          {/* Botones desplegables compactos (colapsados por defecto para priorizar la agenda en móvil) */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                setOpenToolPanel((p) => (p === "single" ? "none" : "single"))
+              }
+              className={
+                openToolPanel === "single"
+                  ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+                  : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
+              }
+            >
+              <LuPlus className="h-4 w-4" />
+              <span>Agregar franja puntual</span>
+              <LuChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  openToolPanel === "single" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setOpenToolPanel((p) => (p === "range" ? "none" : "range"))
+              }
+              className={
+                openToolPanel === "range"
+                  ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+                  : "inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              }
+            >
+              <LuSlidersHorizontal className="h-4 w-4" />
+              <span>Acciones por rango (bloquear / cupo / eliminar)</span>
+              <LuChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  openToolPanel === "range" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          </div>
+
+          {openToolPanel === "single" ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Agregar franja puntual
+              </h2>
             <form
               action={slotAction}
               className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
@@ -1598,10 +1697,12 @@ export function ScheduleAdminClient({
             {slotState.success ? (
               <p className="mt-3 text-xs text-[#0F766E]">{slotState.success}</p>
             ) : null}
-          </section>
+            </section>
+          ) : null}
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {openToolPanel === "range" ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   Acciones por rango (bloquear, cambiar cupo o eliminar)
@@ -1857,7 +1958,8 @@ export function ScheduleAdminClient({
                 {rangeDelState.success}
               </p>
             ) : null}
-          </section>
+            </section>
+          ) : null}
 
           {Object.keys(groupedSlots).length === 0 ? (
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600">
@@ -2123,9 +2225,12 @@ export function ScheduleAdminClient({
                                 lines.push("Bloqueado");
                               } else if (visibleList.length > 0) {
                                 const first = visibleList[0];
+                                const cellAccent = getStudentPalette(
+                                  first.student?.id
+                                );
                                 cellClasses =
                                   activeList.length > 0
-                                    ? "bg-blue-50 text-[#1E3A8A] hover:bg-blue-100"
+                                    ? cellAccent.cell
                                     : first.status === "taught"
                                       ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                                       : "bg-amber-50 text-amber-800 hover:bg-amber-100";
