@@ -129,14 +129,14 @@ async function PublicPricingContent() {
                         {formatCurrency(Number(item.price_amount), currency)}
                       </p>
                       {item.description ? (
-                        <p className="text-sm leading-relaxed text-slate-600">
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
                           {item.description}
                         </p>
                       ) : null}
                     </div>
 
                     {item.conditions ? (
-                      <div className="mt-5 border-t border-slate-100 pt-3.5 text-xs leading-relaxed text-slate-500">
+                      <div className="mt-5 whitespace-pre-line border-t border-slate-100 pt-3.5 text-xs leading-relaxed text-slate-500">
                         <span className="font-medium text-slate-700">
                           Condiciones:
                         </span>{" "}

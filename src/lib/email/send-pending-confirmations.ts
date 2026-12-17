@@ -9,6 +9,7 @@ interface PendingBookingRow {
   session_group_id: string;
   confirmation_token: string;
   confirmation_sent_at: string | null;
+  modality: string;
   topic: string | null;
   slot: {
     slot_date: string;
@@ -96,6 +97,7 @@ export async function sendPendingConfirmations(
       session_group_id,
       confirmation_token,
       confirmation_sent_at,
+      modality,
       topic,
       slot:schedule_slots!bookings_slot_id_fkey (
         slot_date,
@@ -187,6 +189,7 @@ export async function sendPendingConfirmations(
       startTime: first.slot.start_time,
       endTime: last.slot.end_time,
       subjectsSummary: subjectsSummary || "Clase particular",
+      modality: first.modality === "virtual" ? "virtual" : "presencial",
       topic: first.topic,
       confirmUrl,
       cancelUrl,

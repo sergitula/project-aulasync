@@ -928,6 +928,7 @@ export async function sendSingleSessionReminderByAdmin(
       id,
       session_group_id,
       confirmation_token,
+      modality,
       topic,
       slot:schedule_slots!bookings_slot_id_fkey (
         slot_date,
@@ -952,6 +953,7 @@ export async function sendSingleSessionReminderByAdmin(
     id: string;
     session_group_id: string;
     confirmation_token: string;
+    modality: string;
     topic: string | null;
     slot: { slot_date: string; start_time: string; end_time: string } | null;
     student: {
@@ -998,6 +1000,7 @@ export async function sendSingleSessionReminderByAdmin(
     startTime: first.slot.start_time,
     endTime: last.slot.end_time,
     subjectsSummary: subjectsSummary || "Clase particular",
+    modality: first.modality === "virtual" ? "virtual" : "presencial",
     topic: first.topic,
     confirmUrl: `${baseUrl}/api/confirmaciones/${first.confirmation_token}?action=confirm`,
     cancelUrl: `${baseUrl}/api/confirmaciones/${first.confirmation_token}?action=cancel`,
@@ -1166,6 +1169,8 @@ export async function addStudentToSlotByAdmin(
   const groupCode = String(formData.get("group_code") ?? "").trim();
   const topic = String(formData.get("topic") ?? "").trim();
   const isException = formData.get("is_exception") === "on";
+  const modalityRaw = String(formData.get("modality") ?? "presencial").trim();
+  const modality = modalityRaw === "virtual" ? "virtual" : "presencial";
 
   if (slotIds.length === 0 || !studentId || !subjectId) {
     return { error: "Seleccioná un alumno, una materia y al menos un bloque." };
@@ -1178,6 +1183,7 @@ export async function addStudentToSlotByAdmin(
     p_group_code: groupCode || undefined,
     p_topic: topic || undefined,
     p_is_exception: isException,
+    p_modality: modality,
   });
 
   if (error) {

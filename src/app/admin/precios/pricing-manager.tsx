@@ -98,22 +98,22 @@ function EditPricingForm({
           <label className="block text-xs font-medium text-slate-600">
             Descripción
           </label>
-          <input
+          <textarea
             name="description"
-            type="text"
+            rows={3}
             defaultValue={item.description ?? ""}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className="mt-1 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-600">
             Condiciones
           </label>
-          <input
+          <textarea
             name="conditions"
-            type="text"
+            rows={3}
             defaultValue={item.conditions ?? ""}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className="mt-1 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
           />
         </div>
       </div>
@@ -233,22 +233,22 @@ export function PricingManager({
               <label className="block text-xs font-medium text-slate-700">
                 Descripción (opcional)
               </label>
-              <input
+              <textarea
                 name="description"
-                type="text"
-                placeholder="Ej. 60 minutos personalizados de Matemática, Física o Química"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                rows={3}
+                placeholder="Ej. 60 minutos personalizados de Matemática, Física o Química. Incluye material de práctica."
+                className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">
                 Condiciones (opcional)
               </label>
-              <input
+              <textarea
                 name="conditions"
-                type="text"
-                placeholder="Ej. Válido para consumir en 30 días"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                rows={3}
+                placeholder="Ej. Válido para consumir en 30 días. Se abona por transferencia o efectivo."
+                className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
             </div>
           </div>
@@ -320,11 +320,16 @@ export function PricingManager({
                       ) : null}
                     </div>
                     {item.description || item.conditions ? (
-                      <p className="text-xs text-slate-500">
-                        {item.description}
-                        {item.description && item.conditions ? " · " : ""}
-                        {item.conditions}
-                      </p>
+                      <div className="space-y-1 text-xs text-slate-500">
+                        {item.description ? (
+                          <p className="whitespace-pre-line">{item.description}</p>
+                        ) : null}
+                        {item.conditions ? (
+                          <p className="whitespace-pre-line text-slate-400">
+                            {item.conditions}
+                          </p>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
 

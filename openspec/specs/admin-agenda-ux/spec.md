@@ -33,3 +33,10 @@ El sistema SHALL mostrar en cada fila de reserva dentro de `/admin/horarios` el 
 #### Scenario: Docente revisa una clase marcada como Dictada en Agenda
 - **WHEN** el Administrador visualiza una franja con una reserva marcada como `Dictada` en `/admin/horarios`
 - **THEN** ve el rango horario y duración de la sesión y el badge muestra el monto exacto cobrado (por ejemplo `Dictada · $ 8.000`)
+
+### Requirement: Filtros Mañana/Tarde y visibilidad de modalidad Presencial/Virtual en Agenda Docente
+El sistema SHALL ofrecer filtros rápidos de turno (`Todos`, `Mañana`, `Tarde`) en `/admin/horarios` aplicables a Vista Lista y Vista Tabla, SHALL permitir elegir modalidad `Presencial` o `Virtual` al inscribir alumnos manualmente, y SHALL incluir la casilla `Modalidad` dentro de `"Mostrar en celdas"` de la Vista Tabla.
+
+#### Scenario: Docente filtra turno Tarde y activa Modalidad en la tabla semanal
+- **WHEN** el Administrador selecciona el filtro `Tarde` y tilda `Modalidad` en `"Mostrar en celdas"` en `/admin/horarios`
+- **THEN** la agenda muestra únicamente franjas del turno tarde y las celdas ocupadas indican si la clase es Presencial o Virtual

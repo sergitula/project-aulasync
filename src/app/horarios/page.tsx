@@ -37,11 +37,22 @@ async function PublicScheduleContent() {
     profile
       ? supabase
           .from("bookings")
-          .select("slot_id, session_group_id")
+          .select(
+            `
+            slot_id,
+            session_group_id,
+            modality,
+            topic,
+            group_code,
+            subject:subjects!bookings_subject_id_fkey (
+              name
+            )
+          `
+          )
           .eq("student_id", profile.id)
           .in("status", ["booked", "confirmed"])
       : Promise.resolve({
-          data: [] as { slot_id: string; session_group_id: string }[],
+          data: [],
         }),
   ]);
 
@@ -52,6 +63,24 @@ async function PublicScheduleContent() {
       s.slot_date > todayIso ||
       (s.slot_date === todayIso && s.end_time.slice(0, 5) > nowTimeShort)
   );
+
+  const myBookings = (
+    (myBookingsRes.data ?? []) as unknown as {
+      slot_id: string;
+      session_group_id: string;
+      modality: string;
+      topic: string | null;
+      group_code: string | null;
+      subject: { name: string } | null;
+    }[]
+  ).map((b) => ({
+    slot_id: b.slot_id,
+    session_group_id: b.session_group_id,
+    modality: b.modality === "virtual" ? ("virtual" as const) : ("presencial" as const),
+    topic: b.topic,
+    group_code: b.group_code,
+    subject_name: b.subject?.name ?? null,
+  }));
 
   return (
     <>
@@ -76,7 +105,7 @@ async function PublicScheduleContent() {
           subjects={subjectsRes.data ?? []}
           isAuthenticated={Boolean(user)}
           profileCompleted={Boolean(profile?.profile_completed)}
-          myBookings={myBookingsRes.data ?? []}
+          myBookings={myBookings}
         />
       </main>
     </>
