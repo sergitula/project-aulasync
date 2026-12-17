@@ -157,6 +157,19 @@ function EditStudentRow({
         </div>
       </div>
 
+      <div>
+        <label className="block text-xs font-medium text-slate-600">
+          Nivel / Notas privadas (solo visible para vos y en el Excel)
+        </label>
+        <textarea
+          name="teacher_notes"
+          rows={2}
+          defaultValue={student.teacher_notes ?? ""}
+          placeholder="Ej. Secundaria 4° año · Química Universidad · Le cuesta estequiometría"
+          className="mt-1 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+        />
+      </div>
+
       {state.error ? (
         <p className="text-xs text-red-700">{state.error}</p>
       ) : null}
@@ -240,6 +253,11 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
             {student.email ?? "Sin correo registrado"}
             {student.whatsapp ? ` · WhatsApp: ${student.whatsapp}` : ""}
           </p>
+          {student.teacher_notes ? (
+            <p className="text-xs italic text-slate-500">
+              Nota docente: {student.teacher_notes}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -498,6 +516,22 @@ export function StudentsManager({
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="manual-teacher-notes"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Nivel / Notas privadas (opcional, solo docente)
+            </label>
+            <textarea
+              id="manual-teacher-notes"
+              name="teacher_notes"
+              rows={2}
+              placeholder="Ej. Secundaria 5° año · Prepara ingreso universitario"
+              className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+            />
           </div>
 
           {createState.error ? (

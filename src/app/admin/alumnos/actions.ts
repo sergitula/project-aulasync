@@ -33,6 +33,7 @@ export async function createManualStudent(
   }
 
   const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
+  const teacherNotes = String(formData.get("teacher_notes") ?? "").trim();
   if (rawEmail && !EMAIL_PATTERN.test(rawEmail)) {
     return { error: "El correo electrónico ingresado no tiene un formato válido." };
   }
@@ -42,6 +43,7 @@ export async function createManualStudent(
     last_name: validation.values.last_name,
     whatsapp: validation.values.whatsapp,
     email: rawEmail || null,
+    teacher_notes: teacherNotes || null,
     role: "student",
     profile_completed: true,
   });
@@ -99,17 +101,21 @@ export async function updateStudentByAdmin(
     return { error: "No se encontró el alumno especificado." };
   }
 
+  const teacherNotes = String(formData.get("teacher_notes") ?? "").trim();
+
   const updatePayload: {
     first_name: string;
     last_name: string;
     whatsapp: string;
     profile_completed: boolean;
+    teacher_notes: string | null;
     email?: string | null;
   } = {
     first_name: validation.values.first_name,
     last_name: validation.values.last_name,
     whatsapp: validation.values.whatsapp,
     profile_completed: true,
+    teacher_notes: teacherNotes || null,
   };
 
   // Solo permitir editar correo cuando es alumno manual (sin auth_user_id)

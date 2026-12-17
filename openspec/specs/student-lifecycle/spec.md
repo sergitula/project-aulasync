@@ -23,3 +23,10 @@ El sistema SHALL permitir al Administrador editar el correo electrónico de un a
 #### Scenario: Docente edita el correo de un alumno manual pero no de uno vinculado a Google
 - **WHEN** el Administrador abre "Editar datos" en `/admin/alumnos` para un alumno Manual y luego para un alumno con Google
 - **THEN** puede modificar y guardar el correo del alumno Manual, mientras que el correo del alumno con Google figura deshabilitado como solo lectura
+
+### Requirement: Campo privado de Nivel y Notas docentes en el padrón de alumnos
+El sistema SHALL permitir al Administrador registrar y editar un campo opcional `teacher_notes` (*Nivel / Notas privadas*) en `/admin/alumnos`, visible únicamente en el panel docente y exportable en el Reporte Integral de Excel.
+
+#### Scenario: Docente guarda notas pedagógicas en la ficha de un alumno
+- **WHEN** el Administrador edita un alumno en `/admin/alumnos` y agrega texto en "Nivel / Notas privadas"
+- **THEN** el dato se guarda en `profiles.teacher_notes`, se muestra solo en el panel docente y aparece en la columna de notas del Reporte Integral
