@@ -25,6 +25,7 @@ html:not(.dark) .bg-white\/80 {
 
 html:not(.dark) .bg-slate-50,
 html:not(.dark) .bg-slate-50\/80,
+html:not(.dark) .bg-slate-50\/70,
 html:not(.dark) .bg-slate-50\/40 {
   background-color: #f3f0ea !important;
 }
@@ -76,6 +77,7 @@ html.dark .bg-white\/80 {
 }
 
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/40,
 html.dark .bg-slate-100 {
   background-color: #161e29 !important;
@@ -217,18 +219,23 @@ html.dark .border-amber-200\/80 {
 
 html.dark .bg-red-50,
 html.dark .bg-red-50\/60,
-html.dark .bg-red-50\/70 {
-  background-color: rgba(239, 68, 68, 0.13) !important;
+html.dark .bg-red-50\/70,
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70 {
+  background-color: rgba(239, 68, 68, 0.15) !important;
 }
 
 html.dark .text-red-700,
 html.dark .text-red-800,
-html.dark .text-red-900 {
+html.dark .text-red-900,
+html.dark .text-rose-800,
+html.dark .text-rose-900 {
   color: #fca5a5 !important;
 }
 
 html.dark .border-red-200,
-html.dark .border-red-300 {
+html.dark .border-red-300,
+html.dark .border-rose-200 {
   border-color: rgba(239, 68, 68, 0.35) !important;
 }
 

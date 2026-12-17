@@ -23,6 +23,8 @@ export type Database = {
           earnings_reset_at: string | null
           id: number
           reminder_dispatch_mode: string
+          teacher_display_name: string
+          teacher_whatsapp: string | null
           timezone: string
           updated_at: string
         }
@@ -35,6 +37,8 @@ export type Database = {
           earnings_reset_at?: string | null
           id?: number
           reminder_dispatch_mode?: string
+          teacher_display_name?: string
+          teacher_whatsapp?: string | null
           timezone?: string
           updated_at?: string
         }
@@ -46,6 +50,8 @@ export type Database = {
           earnings_reset_at?: string | null
           id?: number
           reminder_dispatch_mode?: string
+          teacher_display_name?: string
+          teacher_whatsapp?: string | null
           timezone?: string
           updated_at?: string
         }

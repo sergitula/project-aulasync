@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { LuChevronDown, LuPlus } from "react-icons/lu";
+import { LuChevronDown, LuPhone, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import { formatCurrency } from "@/lib/format-currency";
@@ -11,6 +11,7 @@ import {
   setDefaultBaseRateAction,
   togglePricingItemActiveAction,
   updatePricingItem,
+  updateTeacherContactAction,
   type PricingActionState,
 } from "./actions";
 
@@ -149,26 +150,38 @@ function EditPricingForm({
 export function PricingManager({
   items,
   currency,
+  teacherDisplayName,
+  teacherWhatsapp,
 }: {
   items: PricingRow[];
   currency: string;
+  teacherDisplayName: string;
+  teacherWhatsapp: string;
 }) {
   const [state, formAction, isPending] = useActionState<
     PricingActionState,
     FormData
   >(createPricingItem, {});
+  const [contactState, contactAction, isSavingContact] = useActionState<
+    PricingActionState,
+    FormData
+  >(updateTeacherContactAction, {});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<PricingRow | null>(
     null
   );
   const [showCreateForm, setShowCreateForm] = useState(items.length === 0);
+  const [showContactForm, setShowContactForm] = useState(false);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          onClick={() => setShowCreateForm((v) => !v)}
+          onClick={() => {
+            setShowCreateForm((v) => !v);
+            setShowContactForm(false);
+          }}
           className={
             showCreateForm
               ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
@@ -183,7 +196,89 @@ export function PricingManager({
             }`}
           />
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setShowContactForm((v) => !v);
+            setShowCreateForm(false);
+          }}
+          className={
+            showContactForm
+              ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+              : "inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          }
+        >
+          <LuPhone className="h-3.5 w-3.5" />
+          <span>Contacto del docente</span>
+          <LuChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              showContactForm ? "rotate-180" : ""
+            }`}
+          />
+        </button>
       </div>
+
+      {showContactForm ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Datos públicos de contacto del docente
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Esta información se muestra en la tarjeta de contacto de la página{" "}
+            <code>/precios</code> junto al botón directo de WhatsApp.
+          </p>
+
+          <form action={contactAction} className="mt-4 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Nombre del profesor
+                </label>
+                <input
+                  name="teacher_display_name"
+                  type="text"
+                  required
+                  defaultValue={teacherDisplayName}
+                  placeholder="Ej. Franco Tula"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Teléfono / WhatsApp (con código de área o país)
+                </label>
+                <input
+                  name="teacher_whatsapp"
+                  type="text"
+                  defaultValue={teacherWhatsapp}
+                  placeholder="Ej. +54 9 383 4043809"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            {contactState.error ? (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {contactState.error}
+              </p>
+            ) : null}
+            {contactState.success ? (
+              <p className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-[#0F766E]">
+                {contactState.success}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={isSavingContact}
+              className="rounded-lg bg-[#1E3A8A] px-5 py-2 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+            >
+              {isSavingContact ? "Guardando..." : "Guardar contacto"}
+            </button>
+          </form>
+        </section>
+      ) : null}
 
       {showCreateForm ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">

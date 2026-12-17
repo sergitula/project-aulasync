@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { LuMessageCircle, LuPhone, LuUser } from "react-icons/lu";
 import { getCurrentSessionProfile } from "@/lib/auth/session";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
@@ -25,7 +26,11 @@ async function PublicPricingContent() {
   const { supabase, user, profile } = await getCurrentSessionProfile();
 
   const [settingsRes, itemsRes, subjectsRes] = await Promise.all([
-    supabase.from("app_settings").select("currency").eq("id", 1).single(),
+    supabase
+      .from("app_settings")
+      .select("currency, teacher_display_name, teacher_whatsapp")
+      .eq("id", 1)
+      .single(),
     supabase
       .from("pricing_items")
       .select("*")
@@ -40,6 +45,15 @@ async function PublicPricingContent() {
   ]);
 
   const currency = settingsRes.data?.currency ?? "ARS";
+  const teacherName =
+    settingsRes.data?.teacher_display_name?.trim() || "Franco Tula";
+  const teacherWhatsapp = settingsRes.data?.teacher_whatsapp?.trim() || "";
+  const whatsappDigits = teacherWhatsapp.replace(/\D/g, "");
+  const whatsappHref = whatsappDigits
+    ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+        `Hola ${teacherName}, te consulto por clases particulares en AulaSync.`
+      )}`
+    : null;
   const items = itemsRes.data ?? [];
   const subjects = subjectsRes.data ?? [];
   const role = !user ? "guest" : profile?.role === "admin" ? "admin" : "student";
@@ -71,28 +85,74 @@ async function PublicPricingContent() {
           </Link>
         </div>
 
-        {/* Materias dictadas */}
-        {subjects.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">
-              Materias que dictamos
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Podés elegir una materia o combinar más de una dentro de la misma
-              sesión de estudio.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2.5">
-              {subjects.map((sub) => (
-                <span
-                  key={sub.id}
-                  className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-2 text-sm font-medium text-[#1E3A8A]"
-                >
-                  {sub.name}
-                </span>
-              ))}
+        {/* Materias dictadas + Contacto compacto del docente */}
+        <section className="grid gap-4 lg:grid-cols-12">
+          {subjects.length > 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-8">
+              <h2 className="text-base font-semibold text-slate-900">
+                Materias que dictamos
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Podés elegir una materia o combinar más de una dentro de la misma
+                sesión de estudio.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                {subjects.map((sub) => (
+                  <span
+                    key={sub.id}
+                    className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-2 text-sm font-medium text-[#1E3A8A]"
+                  >
+                    {sub.name}
+                  </span>
+                ))}
+              </div>
             </div>
-          </section>
-        ) : null}
+          ) : null}
+
+          <aside
+            className={`flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs ${
+              subjects.length > 0 ? "lg:col-span-4" : "lg:col-span-12"
+            }`}
+          >
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Docente a cargo
+              </p>
+              <div className="mt-2 flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-[#6EE7B7]">
+                  <LuUser className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {teacherName}
+                  </p>
+                  {teacherWhatsapp ? (
+                    <p className="mt-0.5 flex items-center gap-1 font-mono text-xs text-slate-600">
+                      <LuPhone className="h-3 w-3 shrink-0" />
+                      <span>{teacherWhatsapp}</span>
+                    </p>
+                  ) : (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Clases particulares personalizadas
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {whatsappHref ? (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 dark:bg-emerald-500 dark:text-[#052e22] dark:hover:bg-emerald-400"
+              >
+                <LuMessageCircle className="h-4 w-4" />
+                <span>Consultar por WhatsApp</span>
+              </a>
+            ) : null}
+          </aside>
+        </section>
 
         {/* Cartelera de tarifas y promociones */}
         <section className="space-y-4">

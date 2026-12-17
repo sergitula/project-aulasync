@@ -150,3 +150,41 @@ export async function deletePricingItemAction(formData: FormData) {
   revalidatePath("/admin/precios");
   revalidatePath("/precios");
 }
+
+export async function updateTeacherContactAction(
+  _prev: PricingActionState,
+  formData: FormData
+): Promise<PricingActionState> {
+  const { supabase } = await requireAdmin();
+  const teacherDisplayName = String(
+    formData.get("teacher_display_name") ?? ""
+  ).trim();
+  const teacherWhatsapp = String(
+    formData.get("teacher_whatsapp") ?? ""
+  ).trim();
+
+  if (teacherDisplayName.length < 2 || teacherDisplayName.length > 80) {
+    return {
+      error: "El nombre del docente debe tener entre 2 y 80 caracteres.",
+    };
+  }
+  if (teacherWhatsapp.length > 35) {
+    return { error: "El número de WhatsApp es demasiado largo." };
+  }
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({
+      teacher_display_name: teacherDisplayName,
+      teacher_whatsapp: teacherWhatsapp || null,
+    })
+    .eq("id", 1);
+
+  if (error) {
+    return { error: "No se pudieron guardar los datos de contacto." };
+  }
+
+  revalidatePath("/admin/precios");
+  revalidatePath("/precios");
+  return { success: "Datos de contacto del docente actualizados." };
+}
