@@ -1430,6 +1430,9 @@ export function ScheduleAdminClient({
   const [openToolPanel, setOpenToolPanel] = useState<
     "none" | "single" | "range"
   >("none");
+  const [showTemplateCreator, setShowTemplateCreator] = useState(
+    templates.length === 0
+  );
   const [agendaShiftFilter, setAgendaShiftFilter] = useState<
     "all" | "morning" | "afternoon"
   >("all");
@@ -2350,11 +2353,32 @@ export function ScheduleAdminClient({
 
       {/* TAB 2: PLANTILLA SEMANAL (CREADOR POR JORNADA) */}
       {tab === "templates" ? (
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">
-              Creador rápido por jornada
-            </h2>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowTemplateCreator((v) => !v)}
+              className={
+                showTemplateCreator
+                  ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+                  : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
+              }
+            >
+              <LuPlus className="h-4 w-4" />
+              <span>Agregar jornada a la plantilla</span>
+              <LuChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  showTemplateCreator ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          </div>
+
+          {showTemplateCreator ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Creador rápido por jornada
+              </h2>
             <p className="mt-1 text-sm text-slate-600">
               Elegí los días, el rango horario (ej. 09:00 a 12:00) y la duración
               base de cada bloque (30 min recomendado para permitir clases de 30
@@ -2482,7 +2506,8 @@ export function ScheduleAdminClient({
                   : "Agregar jornada a la plantilla"}
               </button>
             </form>
-          </section>
+            </section>
+          ) : null}
 
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">

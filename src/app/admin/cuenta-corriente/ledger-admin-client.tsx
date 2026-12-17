@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { formatCurrency } from "@/lib/format-currency";
 import {
@@ -70,6 +71,7 @@ export function LedgerAdminClient({
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
 
   const studentMap = useMemo(() => {
     const map = new Map<string, LedgerStudentItem>();
@@ -191,11 +193,33 @@ export function LedgerAdminClient({
         </div>
       </section>
 
-      {/* Formulario de pago flexible */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900">
-          Registrar pago o abono flexible
-        </h2>
+      {/* Botón desplegable para Registrar pago o abono */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setShowPaymentForm((v) => !v)}
+          className={
+            showPaymentForm
+              ? "inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+              : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
+          }
+        >
+          <LuPlus className="h-4 w-4" />
+          <span>Registrar pago o abono flexible</span>
+          <LuChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              showPaymentForm ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+      </div>
+
+      {/* Formulario de pago flexible (colapsable) */}
+      {showPaymentForm ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Registrar pago o abono flexible
+          </h2>
         <p className="mt-1 text-sm text-slate-600">
           Admite señas, pagos parciales, totales o pagos adelantados (generando
           saldo a favor automáticamente).
@@ -293,7 +317,8 @@ export function LedgerAdminClient({
             {isPending ? "Registrando..." : "Registrar pago"}
           </button>
         </form>
-      </section>
+        </section>
+      ) : null}
 
       {/* Saldos por alumno */}
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
