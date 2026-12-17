@@ -94,8 +94,35 @@ export function ReportsClient({ todayIso }: { todayIso: string }) {
         </div>
       </section>
 
-      {/* Dos reportes independientes */}
-      <section className="grid gap-6 sm:grid-cols-2">
+      {/* Reportes descargables */}
+      <section className="grid gap-6 md:grid-cols-3">
+        <div className="flex flex-col justify-between rounded-2xl border-2 border-emerald-500/30 bg-white p-6 shadow-xs">
+          <div className="space-y-2">
+            <span className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+              Recomendado · Excel (.xlsx · 3 hojas)
+            </span>
+            <h2 className="text-lg font-semibold text-slate-900">
+              Reporte Integral del Docente
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600">
+              Planilla completa con fórmulas vivas de Excel en 3 hojas:{" "}
+              <strong>Agenda Semanal</strong> (grilla Lunes–Sábado con resumen de
+              horas), <strong>Alumnos y Pagos</strong> (horas dictadas,
+              modalidad, estado de pago, último tema y notas) y{" "}
+              <strong>Panel Resumen</strong> con KPIs.
+            </p>
+          </div>
+          <div className="mt-6">
+            <a
+              href={`/api/admin/reportes/integral${query}`}
+              download
+              className="inline-flex w-full items-center justify-center rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0D5F59]"
+            >
+              Descargar Reporte Integral (.xlsx)
+            </a>
+          </div>
+        </div>
+
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="space-y-2">
             <span className="inline-block rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#1E3A8A]">

@@ -293,6 +293,7 @@ export type Database = {
           last_name: string | null
           profile_completed: boolean
           role: Database["public"]["Enums"]["user_role"]
+          teacher_notes: string | null
           updated_at: string
           whatsapp: string | null
         }
@@ -308,6 +309,7 @@ export type Database = {
           last_name?: string | null
           profile_completed?: boolean
           role?: Database["public"]["Enums"]["user_role"]
+          teacher_notes?: string | null
           updated_at?: string
           whatsapp?: string | null
         }
@@ -322,6 +324,7 @@ export type Database = {
           last_name?: string | null
           profile_completed?: boolean
           role?: Database["public"]["Enums"]["user_role"]
+          teacher_notes?: string | null
           updated_at?: string
           whatsapp?: string | null
         }
