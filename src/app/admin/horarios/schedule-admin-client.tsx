@@ -1571,7 +1571,7 @@ export function ScheduleAdminClient({
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap gap-2">
-        {tabButton("agenda", `Agenda de turnos (${slots.length})`)}
+        {tabButton("agenda", `Agenda de turnos (${visibleSlots.length})`)}
         {tabButton("templates", `Plantilla semanal (${templates.length})`)}
         {tabButton("notifications", "Notificaciones (Correo)")}
         {tabButton("settings", "Configuración global")}
