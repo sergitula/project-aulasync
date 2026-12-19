@@ -8,6 +8,7 @@ import {
   LuCircleCheck,
   LuClock,
   LuFileSpreadsheet,
+  LuSettings,
   LuTag,
   LuTrendingUp,
   LuTriangleAlert,
@@ -27,12 +28,14 @@ import {
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
 import { PageLoadingState } from "@/components/page-loading-state";
+import { UpcomingSessionNotifyButton } from "./upcoming-session-notify-button";
 
 interface ActiveBookingRow {
   id: string;
   session_group_id: string;
   status: string;
   modality: string | null;
+  confirmation_sent_at: string | null;
   slot: {
     slot_date: string;
     start_time: string;
@@ -43,6 +46,7 @@ interface ActiveBookingRow {
     id: string;
     first_name: string | null;
     last_name: string | null;
+    email: string | null;
   } | null;
   subject: {
     name: string;
@@ -65,6 +69,8 @@ interface GroupedSessionSummary {
   endTime: string;
   totalMinutes: number;
   status: "booked" | "confirmed";
+  confirmationSentAt: string | null;
+  hasStudentEmail: boolean;
   modality: "presencial" | "virtual";
   studentName: string;
   subjectLabel: string;
@@ -136,6 +142,7 @@ async function AdminDashboardContent() {
         session_group_id,
         status,
         modality,
+        confirmation_sent_at,
         slot:schedule_slots!bookings_slot_id_fkey (
           slot_date,
           start_time,
@@ -145,7 +152,8 @@ async function AdminDashboardContent() {
         student:profiles!bookings_student_id_fkey (
           id,
           first_name,
-          last_name
+          last_name,
+          email
         ),
         subject:subjects!bookings_subject_id_fkey (
           name
@@ -207,6 +215,8 @@ async function AdminDashboardContent() {
       endTimes: string[];
       totalMinutes: number;
       confirmed: boolean;
+      confirmationSentAt: string | null;
+      hasStudentEmail: boolean;
       modality: "presencial" | "virtual";
       studentName: string;
       subjects: Set<string>;
@@ -233,6 +243,8 @@ async function AdminDashboardContent() {
         endTimes: [bk.slot.end_time],
         totalMinutes: mins,
         confirmed: bk.status === "confirmed",
+        confirmationSentAt: bk.confirmation_sent_at,
+        hasStudentEmail: Boolean(bk.student?.email),
         modality: bk.modality === "virtual" ? "virtual" : "presencial",
         studentName: studentFullName,
         subjects: new Set(bk.subject?.name ? [bk.subject.name] : []),
@@ -242,6 +254,9 @@ async function AdminDashboardContent() {
       existing.endTimes.push(bk.slot.end_time);
       existing.totalMinutes += mins;
       if (bk.status === "confirmed") existing.confirmed = true;
+      if (bk.confirmation_sent_at && !existing.confirmationSentAt) {
+        existing.confirmationSentAt = bk.confirmation_sent_at;
+      }
       if (bk.subject?.name) existing.subjects.add(bk.subject.name);
     }
   }
@@ -265,6 +280,8 @@ async function AdminDashboardContent() {
         endTime,
         totalMinutes: item.totalMinutes,
         status: item.confirmed ? ("confirmed" as const) : ("booked" as const),
+        confirmationSentAt: item.confirmationSentAt,
+        hasStudentEmail: item.hasStudentEmail,
         modality: item.modality,
         studentName: item.studentName,
         subjectLabel:
@@ -379,6 +396,12 @@ async function AdminDashboardContent() {
       icon: LuFileSpreadsheet,
       title: "Reportes Excel (.xlsx)",
       desc: "Planilla integral con fórmulas y reportes de clases o pagos.",
+    },
+    {
+      href: "/admin/configuracion",
+      icon: LuSettings,
+      title: "Configuración y notificaciones",
+      desc: "Correos a alumnos, avisos y recordatorios al docente y cupo global.",
     },
   ];
 
@@ -591,17 +614,12 @@ async function AdminDashboardContent() {
                         </span>
                       </div>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        session.status === "confirmed"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-[#6EE7B7]"
-                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                      }`}
-                    >
-                      {session.status === "confirmed"
-                        ? "Confirmado ✓"
-                        : "Sin confirmar"}
-                    </span>
+                    <UpcomingSessionNotifyButton
+                      sessionGroupId={session.sessionGroupId}
+                      status={session.status}
+                      confirmationSentAt={session.confirmationSentAt}
+                      hasEmail={session.hasStudentEmail}
+                    />
                   </li>
                 ))}
               </ul>

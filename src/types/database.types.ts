@@ -24,6 +24,10 @@ export type Database = {
           id: number
           reminder_dispatch_mode: string
           teacher_display_name: string
+          teacher_notification_email: string | null
+          teacher_notify_on_booking_changes: boolean
+          teacher_reminder_enabled: boolean
+          teacher_reminder_lead_minutes: number
           teacher_whatsapp: string | null
           timezone: string
           updated_at: string
@@ -38,6 +42,10 @@ export type Database = {
           id?: number
           reminder_dispatch_mode?: string
           teacher_display_name?: string
+          teacher_notification_email?: string | null
+          teacher_notify_on_booking_changes?: boolean
+          teacher_reminder_enabled?: boolean
+          teacher_reminder_lead_minutes?: number
           teacher_whatsapp?: string | null
           timezone?: string
           updated_at?: string
@@ -51,6 +59,10 @@ export type Database = {
           id?: number
           reminder_dispatch_mode?: string
           teacher_display_name?: string
+          teacher_notification_email?: string | null
+          teacher_notify_on_booking_changes?: boolean
+          teacher_reminder_enabled?: boolean
+          teacher_reminder_lead_minutes?: number
           teacher_whatsapp?: string | null
           timezone?: string
           updated_at?: string
@@ -73,6 +85,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
           student_id: string
           subject_id: string
+          teacher_reminder_sent_at: string | null
           topic: string | null
           updated_at: string
         }
@@ -110,6 +123,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"]
           student_id?: string
           subject_id?: string
+          teacher_reminder_sent_at?: string | null
           topic?: string | null
           updated_at?: string
         }

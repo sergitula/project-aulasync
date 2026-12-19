@@ -14,6 +14,7 @@ import {
   LuLogOut,
   LuMenu,
   LuMoon,
+  LuSettings,
   LuSun,
   LuTag,
   LuUser,
@@ -68,6 +69,7 @@ const ADMIN_ITEMS = [
   { href: "/admin/alumnos", label: "Alumnos", icon: LuUsers },
   { href: "/admin/materias", label: "Materias", icon: LuBookOpen },
   { href: "/admin/reportes", label: "Reportes Excel", icon: LuFileSpreadsheet },
+  { href: "/admin/configuracion", label: "Configuración", icon: LuSettings },
 ];
 
 function getInitials(name: string | null, email: string | null): string {

@@ -7,7 +7,8 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
-import { LuChevronDown, LuPlus, LuSlidersHorizontal } from "react-icons/lu";
+import Link from "next/link";
+import { LuChevronDown, LuPlus, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import {
@@ -1573,11 +1574,16 @@ export function ScheduleAdminClient({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {tabButton("agenda", `Agenda de turnos (${visibleSlots.length})`)}
         {tabButton("templates", `Plantilla semanal (${templates.length})`)}
-        {tabButton("notifications", "Notificaciones (Correo)")}
-        {tabButton("settings", "Configuración global")}
+        <Link
+          href="/admin/configuracion"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+        >
+          <LuSettings className="h-3.5 w-3.5" />
+          <span>Notificaciones y configuración →</span>
+        </Link>
       </div>
 
       {/* TAB 1: AGENDA */}

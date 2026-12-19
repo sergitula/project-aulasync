@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { sendPendingConfirmations } from "@/lib/email/send-pending-confirmations";
+import { sendTeacherUpcomingReminders } from "@/lib/email/teacher-notifications";
 
 function isAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
@@ -27,20 +28,22 @@ async function handleCron(request: Request) {
 
   const { data: settings } = await supabase
     .from("app_settings")
-    .select("reminder_dispatch_mode")
+    .select("reminder_dispatch_mode, teacher_reminder_enabled")
     .eq("id", 1)
     .single();
 
-  if (settings?.reminder_dispatch_mode === "manual") {
-    return NextResponse.json({
-      ok: true,
-      skipped: "manual_mode",
-      message: "El envío automático está pausado (modo manual activo).",
-    });
-  }
+  const studentSummary =
+    settings?.reminder_dispatch_mode === "manual"
+      ? { skipped: "manual_mode" }
+      : await sendPendingConfirmations(supabase);
 
-  const summary = await sendPendingConfirmations(supabase);
-  return NextResponse.json({ ok: true, summary });
+  const teacherSummary = await sendTeacherUpcomingReminders(supabase);
+
+  return NextResponse.json({
+    ok: true,
+    studentReminders: studentSummary,
+    teacherReminders: teacherSummary,
+  });
 }
 
 export async function GET(request: Request) {
