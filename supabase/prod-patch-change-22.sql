@@ -18,6 +18,8 @@ CREATE INDEX IF NOT EXISTS idx_parent_student_links_student
 
 ALTER TABLE public.parent_student_links ENABLE ROW LEVEL SECURITY;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.parent_student_links TO authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION private.is_parent_of(p_student_id uuid)
 RETURNS boolean
 LANGUAGE sql
