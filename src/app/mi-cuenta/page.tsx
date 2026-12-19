@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireCompletedProfile } from "@/lib/auth/session";
+import { resolveEffectiveStudentContext } from "@/lib/auth/linked-students";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
+import { LinkedStudentBanner } from "@/components/linked-student-banner";
 import { PageLoadingState } from "@/components/page-loading-state";
 
 function formatDateTimeShort(isoTimestamp: string, timeZone: string): string {
@@ -17,9 +19,22 @@ function formatDateTimeShort(isoTimestamp: string, timeZone: string): string {
   }).format(new Date(isoTimestamp));
 }
 
-async function StudentLedgerContent() {
+async function StudentLedgerContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ hijo?: string }>;
+}) {
   await connection();
-  const { supabase, profile } = await requireCompletedProfile();
+  const [{ supabase, profile }, searchParams] = await Promise.all([
+    requireCompletedProfile(),
+    searchParamsPromise,
+  ]);
+
+  const studentCtx = await resolveEffectiveStudentContext(
+    supabase,
+    profile,
+    searchParams?.hijo
+  );
 
   const [settingsRes, entriesRes] = await Promise.all([
     supabase
@@ -30,7 +45,7 @@ async function StudentLedgerContent() {
     supabase
       .from("ledger_entries")
       .select("id, entry_type, amount, occurred_at, note")
-      .eq("student_id", profile.id)
+      .eq("student_id", studentCtx.targetStudent.id)
       .order("occurred_at", { ascending: false }),
   ]);
 
@@ -76,6 +91,15 @@ async function StudentLedgerContent() {
         activePath="/mi-cuenta"
       />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
+        {studentCtx.isParentMode ? (
+          <LinkedStudentBanner
+            basePath="/mi-cuenta"
+            linkedStudents={studentCtx.linkedStudents}
+            activeStudentId={studentCtx.targetStudent.id}
+            activeStudentName={studentCtx.targetStudent.name}
+          />
+        ) : null}
+
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -169,7 +193,11 @@ async function StudentLedgerContent() {
   );
 }
 
-export default function StudentLedgerPage() {
+export default function StudentLedgerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hijo?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -180,7 +208,7 @@ export default function StudentLedgerPage() {
         />
       }
     >
-      <StudentLedgerContent />
+      <StudentLedgerContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

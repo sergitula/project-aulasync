@@ -84,6 +84,7 @@ interface ScheduleGridClientProps {
   isAdmin?: boolean;
   profileCompleted: boolean;
   canBook: boolean;
+  targetStudentId?: string;
   myBookings: MyBookingInfo[];
 }
 
@@ -178,6 +179,7 @@ function SlotBookingForm({
   mySlotSet,
   subjects,
   isJoiningGroup,
+  targetStudentId,
   onClose,
 }: {
   slot: PublicAvailabilitySlot;
@@ -185,6 +187,7 @@ function SlotBookingForm({
   mySlotSet: Set<string>;
   subjects: SubjectOption[];
   isJoiningGroup: boolean;
+  targetStudentId?: string;
   onClose: () => void;
 }) {
   const [state, formAction, isPending] = useActionState<
@@ -239,6 +242,9 @@ function SlotBookingForm({
         value={computedSubjectIds.join(",")}
       />
       <input type="hidden" name="modality" value={modality} />
+      {targetStudentId ? (
+        <input type="hidden" name="target_student_id" value={targetStudentId} />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-slate-700">
@@ -467,6 +473,7 @@ export function ScheduleGridClient({
   isAdmin = false,
   profileCompleted,
   canBook,
+  targetStudentId,
   myBookings,
 }: ScheduleGridClientProps) {
   const [viewMode, setViewMode] = useState<"list" | "table">("list");
@@ -801,6 +808,7 @@ export function ScheduleGridClient({
                 mySlotSet={mySlotSet}
                 subjects={subjects}
                 isJoiningGroup={activeSlotInfo.canJoinGroup}
+                targetStudentId={targetStudentId}
                 onClose={() => setActiveSlotId(null)}
               />
             </div>
@@ -1204,6 +1212,7 @@ export function ScheduleGridClient({
                             mySlotSet={mySlotSet}
                             subjects={subjects}
                             isJoiningGroup={canJoinGroup}
+                            targetStudentId={targetStudentId}
                             onClose={() => setActiveSlotId(null)}
                           />
                         </div>

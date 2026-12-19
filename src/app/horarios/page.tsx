@@ -2,21 +2,34 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getCurrentSessionProfile } from "@/lib/auth/session";
 import { getAdminViewAsStudent } from "@/lib/auth/view-mode";
+import { resolveEffectiveStudentContext } from "@/lib/auth/linked-students";
 import {
   addDaysIso,
   getNowTimeShortInTimeZone,
   getTodayIsoInTimeZone,
 } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
+import { LinkedStudentBanner } from "@/components/linked-student-banner";
 import { PageLoadingState } from "@/components/page-loading-state";
 import { ScheduleGridClient } from "./schedule-grid-client";
 
-async function PublicScheduleContent() {
+async function PublicScheduleContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ hijo?: string }>;
+}) {
   await connection();
-  const [{ supabase, user, profile }, adminViewAsStudent] = await Promise.all([
-    getCurrentSessionProfile(),
-    getAdminViewAsStudent(),
-  ]);
+  const [{ supabase, user, profile }, adminViewAsStudent, searchParams] =
+    await Promise.all([
+      getCurrentSessionProfile(),
+      getAdminViewAsStudent(),
+      searchParamsPromise,
+    ]);
+
+  const studentCtx = profile
+    ? await resolveEffectiveStudentContext(supabase, profile, searchParams?.hijo)
+    : null;
+  const effectiveStudentId = studentCtx?.targetStudent.id ?? profile?.id ?? null;
 
   const { data: settings } = await supabase
     .from("app_settings")
@@ -39,7 +52,7 @@ async function PublicScheduleContent() {
       .select("id, name")
       .eq("is_active", true)
       .order("name", { ascending: true }),
-    profile
+    effectiveStudentId
       ? supabase
           .from("bookings")
           .select(
@@ -54,7 +67,7 @@ async function PublicScheduleContent() {
             )
           `
           )
-          .eq("student_id", profile.id)
+          .eq("student_id", effectiveStudentId)
           .in("status", ["booked", "confirmed"])
       : Promise.resolve({
           data: [],
@@ -111,6 +124,15 @@ async function PublicScheduleContent() {
           </p>
         </div>
 
+        {studentCtx?.isParentMode ? (
+          <LinkedStudentBanner
+            basePath="/horarios"
+            linkedStudents={studentCtx.linkedStudents}
+            activeStudentId={studentCtx.targetStudent.id}
+            activeStudentName={studentCtx.targetStudent.name}
+          />
+        ) : null}
+
         <ScheduleGridClient
           slots={upcomingSlots}
           subjects={subjectsRes.data ?? []}
@@ -121,8 +143,11 @@ async function PublicScheduleContent() {
             profile
               ? isRealAdmin
                 ? adminViewAsStudent
-                : Boolean(profile.can_book)
+                : Boolean(studentCtx?.targetStudent.canBook)
               : false
+          }
+          targetStudentId={
+            studentCtx?.isParentMode ? studentCtx.targetStudent.id : undefined
           }
           myBookings={isAdminPreview ? [] : myBookings}
         />
@@ -131,7 +156,11 @@ async function PublicScheduleContent() {
   );
 }
 
-export default function PublicSchedulePage() {
+export default function PublicSchedulePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hijo?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -142,7 +171,7 @@ export default function PublicSchedulePage() {
         />
       }
     >
-      <PublicScheduleContent />
+      <PublicScheduleContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

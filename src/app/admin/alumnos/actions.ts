@@ -251,3 +251,54 @@ export async function toggleStudentCanBookByAdmin(
       : "Permiso de reservas pausado para este alumno.",
   };
 }
+
+export async function linkParentToStudentAction(
+  _prev: StudentActionState,
+  formData: FormData
+): Promise<StudentActionState> {
+  const { supabase } = await requireAdmin();
+  const parentId = String(formData.get("parent_id") ?? "");
+  const studentId = String(formData.get("student_id") ?? "");
+  const label =
+    String(formData.get("relationship_label") ?? "").trim() ||
+    "Padre / Madre / Tutor";
+
+  if (!parentId || !studentId) {
+    return { error: "Seleccioná el alumno a vincular." };
+  }
+  if (parentId === studentId) {
+    return { error: "Un perfil no puede vincularse consigo mismo." };
+  }
+
+  const { error } = await supabase.from("parent_student_links").insert({
+    parent_id: parentId,
+    student_id: studentId,
+    relationship_label: label,
+  });
+
+  if (error) {
+    if (error.code === "23505") {
+      return { error: "Este vínculo Padre/Tutor ↔ Alumno ya existe." };
+    }
+    return { error: "No se pudo crear el vínculo familiar." };
+  }
+
+  revalidatePath("/admin/alumnos");
+  revalidatePath("/horarios");
+  revalidatePath("/mis-clases");
+  revalidatePath("/mi-cuenta");
+  return { success: "Vínculo Padre/Tutor guardado correctamente." };
+}
+
+export async function unlinkParentFromStudentAction(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const linkId = String(formData.get("link_id") ?? "");
+  if (!linkId) return;
+
+  await supabase.from("parent_student_links").delete().eq("id", linkId);
+
+  revalidatePath("/admin/alumnos");
+  revalidatePath("/horarios");
+  revalidatePath("/mis-clases");
+  revalidatePath("/mi-cuenta");
+}
