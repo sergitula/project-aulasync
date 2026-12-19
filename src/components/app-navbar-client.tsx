@@ -189,7 +189,7 @@ export function AppNavbarClient({
               <span>Precios</span>
             </Link>
 
-            {role !== "guest" && profileCompleted ? (
+            {role === "student" && profileCompleted ? (
               <>
                 <Link
                   href="/mis-clases"
@@ -423,7 +423,7 @@ export function AppNavbarClient({
               <LuTag className="h-4 w-4" />
               <span>Precios</span>
             </Link>
-            {role !== "guest" && profileCompleted ? (
+            {role === "student" && profileCompleted ? (
               <>
                 <Link
                   href="/mis-clases"

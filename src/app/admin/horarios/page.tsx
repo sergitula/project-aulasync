@@ -8,6 +8,7 @@ import {
 } from "@/lib/date-utils";
 import { getActiveEmailProviderName } from "@/lib/email/mailer";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import {
   ScheduleAdminClient,
   type AdminSlotWithBookings,
@@ -198,10 +199,11 @@ export default function AdminSchedulePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-64 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-80 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="calendar"
+          title="Cargando agenda docente..."
+          subtitle="Obteniendo turnos y plantilla semanal"
+        />
       }
     >
       <AdminScheduleContent />

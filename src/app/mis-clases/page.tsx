@@ -9,6 +9,7 @@ import {
   timeToMinutes,
 } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { CancelSessionButton } from "./cancel-session-button";
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
@@ -337,10 +338,11 @@ export default function MyClassesPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-4xl px-4 py-10">
-          <div className="h-10 w-48 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-64 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="classes"
+          title="Cargando tus clases..."
+          subtitle="Buscando tus reservas y confirmaciones"
+        />
       }
     >
       <MyClassesContent />

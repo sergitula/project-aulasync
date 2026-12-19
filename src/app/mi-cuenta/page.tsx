@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { requireCompletedProfile } from "@/lib/auth/session";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 
 function formatDateTimeShort(isoTimestamp: string, timeZone: string): string {
   return new Intl.DateTimeFormat("es-AR", {
@@ -172,10 +173,11 @@ export default function StudentLedgerPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-4xl px-4 py-10">
-          <div className="h-10 w-56 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-64 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="wallet"
+          title="Cargando tu cuenta corriente..."
+          subtitle="Calculando saldo, clases y pagos"
+        />
       }
     >
       <StudentLedgerContent />

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { SubjectsManager } from "./subjects-manager";
 
 async function AdminSubjectsContent() {
@@ -36,10 +37,11 @@ export default function AdminSubjectsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-4xl px-4 py-10">
-          <div className="h-10 w-48 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-64 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="subjects"
+          title="Cargando catálogo de materias..."
+          subtitle="Obteniendo materias activas"
+        />
       }
     >
       <AdminSubjectsContent />

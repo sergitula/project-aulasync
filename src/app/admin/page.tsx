@@ -26,6 +26,7 @@ import {
 } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 
 interface ActiveBookingRow {
   id: string;
@@ -714,17 +715,11 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-6xl px-4 py-10">
-          <div className="h-10 w-56 rounded-lg bg-slate-100" />
-          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-          </div>
-        </div>
+        <PageLoadingState
+          icon="dashboard"
+          title="Cargando resumen docente..."
+          subtitle="Actualizando métricas y próximas clases"
+        />
       }
     >
       <AdminDashboardContent />

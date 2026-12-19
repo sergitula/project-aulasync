@@ -7,6 +7,7 @@ import {
   getTodayIsoInTimeZone,
 } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { ScheduleGridClient } from "./schedule-grid-client";
 
 async function PublicScheduleContent() {
@@ -104,13 +105,12 @@ async function PublicScheduleContent() {
           slots={upcomingSlots}
           subjects={subjectsRes.data ?? []}
           isAuthenticated={Boolean(user)}
+          isAdmin={role === "admin"}
           profileCompleted={Boolean(profile?.profile_completed)}
           canBook={
-            profile
-              ? profile.role === "admin" || Boolean(profile.can_book)
-              : false
+            profile && profile.role !== "admin" ? Boolean(profile.can_book) : false
           }
-          myBookings={myBookings}
+          myBookings={role === "admin" ? [] : myBookings}
         />
       </main>
     </>
@@ -121,10 +121,11 @@ export default function PublicSchedulePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-64 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-80 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="calendar"
+          title="Cargando horarios..."
+          subtitle="Consultando disponibilidad en tiempo real"
+        />
       }
     >
       <PublicScheduleContent />

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireCompletedProfile } from "@/lib/auth/session";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { ProfileForm } from "./profile-form";
 
 async function ProfileContent() {
@@ -54,10 +55,11 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-2xl px-4 py-10">
-          <div className="h-16 rounded-xl bg-slate-100" />
-          <div className="mt-6 h-80 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="profile"
+          title="Cargando tu perfil..."
+          subtitle="Obteniendo tus datos personales"
+        />
       }
     >
       <ProfileContent />
