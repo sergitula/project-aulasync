@@ -3,6 +3,8 @@ import {
   buildConfirmationReminderEmail,
   buildLedgerVoidedEmail,
   buildSlotSuspendedEmail,
+  buildTeacherBookingChangeEmail,
+  buildTeacherClassReminderEmail,
 } from "@/lib/email/templates";
 
 describe("email templates", () => {
@@ -64,5 +66,64 @@ describe("email templates", () => {
     expect(mail.html).toContain("$ 12.000");
     expect(mail.html).toContain("Pago duplicado por error");
     expect(mail.text).toContain("http://localhost:3000/mi-cuenta");
+  });
+
+  it("genera aviso urgente al docente ante cancelación de turno confirmado hoy", () => {
+    const mail = buildTeacherBookingChangeEmail({
+      eventType: "cancelled",
+      isUrgent: true,
+      studentName: "Lucas Gómez",
+      studentEmail: "lucas@test.com",
+      subjectName: "Matemática",
+      slotDateLabel: "sábado, 19 de diciembre",
+      startTime: "08:00",
+      endTime: "09:30",
+      modality: "presencial",
+      wasConfirmed: true,
+      agendaUrl: "http://localhost:3000/admin/horarios",
+    });
+
+    expect(mail.subject).toContain("[URGENTE - HOY]");
+    expect(mail.subject).toContain("CONFIRMADO");
+    expect(mail.html).toContain("Lucas Gómez");
+    expect(mail.html).toContain("08:00");
+    expect(mail.html).toContain("Presencial");
+  });
+
+  it("contra-prueba: aviso no urgente al docente NO incluye prefijo [URGENTE - HOY]", () => {
+    const mail = buildTeacherBookingChangeEmail({
+      eventType: "booked",
+      isUrgent: false,
+      studentName: "Ana",
+      subjectName: "Química",
+      slotDateLabel: "miércoles, 23 de diciembre",
+      startTime: "16:00",
+      endTime: "17:00",
+      modality: "virtual",
+      agendaUrl: "http://localhost:3000/admin/horarios",
+    });
+
+    expect(mail.subject).not.toContain("[URGENTE - HOY]");
+    expect(mail.subject).toContain("Nueva reserva");
+    expect(mail.html).toContain("Virtual");
+  });
+
+  it("genera recordatorio previo de clase para el docente con antelación y estado", () => {
+    const mail = buildTeacherClassReminderEmail({
+      studentName: "Sofía",
+      subjectName: "Física",
+      slotDateLabel: "sábado, 19 de diciembre",
+      startTime: "10:00",
+      endTime: "11:00",
+      modality: "virtual",
+      isConfirmed: false,
+      leadMinutes: 30,
+      agendaUrl: "http://localhost:3000/admin/horarios",
+    });
+
+    expect(mail.subject).toContain("10:00–11:00");
+    expect(mail.html).toContain("30 min antes");
+    expect(mail.html).toContain("Pendiente de confirmación");
+    expect(mail.html).toContain("Virtual");
   });
 });

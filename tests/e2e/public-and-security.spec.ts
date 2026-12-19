@@ -46,6 +46,8 @@ test.describe("Flujo público, temas, privacidad y responsividad", () => {
     await expect(
       page.getByRole("heading", { name: /Tarifas y promociones vigentes/i })
     ).toBeVisible();
+    await expect(page.getByText(/Docente a cargo/i)).toBeVisible();
+    await expect(page.getByText(/Franco Tula/i)).toBeVisible();
 
     await page.goto("/login");
     await expect(
@@ -58,6 +60,7 @@ test.describe("Flujo público, temas, privacidad y responsividad", () => {
   }) => {
     const protectedRoutes = [
       "/admin",
+      "/admin/configuracion",
       "/admin/cuenta-corriente",
       "/admin/alumnos",
       "/mi-cuenta",
