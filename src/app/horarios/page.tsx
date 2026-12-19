@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getCurrentSessionProfile } from "@/lib/auth/session";
+import { getAdminViewAsStudent } from "@/lib/auth/view-mode";
 import {
   addDaysIso,
   getNowTimeShortInTimeZone,
@@ -12,7 +13,10 @@ import { ScheduleGridClient } from "./schedule-grid-client";
 
 async function PublicScheduleContent() {
   await connection();
-  const { supabase, user, profile } = await getCurrentSessionProfile();
+  const [{ supabase, user, profile }, adminViewAsStudent] = await Promise.all([
+    getCurrentSessionProfile(),
+    getAdminViewAsStudent(),
+  ]);
 
   const { data: settings } = await supabase
     .from("app_settings")
@@ -57,7 +61,13 @@ async function PublicScheduleContent() {
         }),
   ]);
 
-  const role = !user ? "guest" : profile?.role === "admin" ? "admin" : "student";
+  const isRealAdmin = profile?.role === "admin";
+  const isAdminPreview = isRealAdmin && !adminViewAsStudent;
+  const role = !user
+    ? "guest"
+    : isAdminPreview
+      ? "admin"
+      : "student";
 
   const upcomingSlots = (availabilityRes.data ?? []).filter(
     (s) =>
@@ -105,12 +115,16 @@ async function PublicScheduleContent() {
           slots={upcomingSlots}
           subjects={subjectsRes.data ?? []}
           isAuthenticated={Boolean(user)}
-          isAdmin={role === "admin"}
+          isAdmin={isAdminPreview}
           profileCompleted={Boolean(profile?.profile_completed)}
           canBook={
-            profile && profile.role !== "admin" ? Boolean(profile.can_book) : false
+            profile
+              ? isRealAdmin
+                ? adminViewAsStudent
+                : Boolean(profile.can_book)
+              : false
           }
-          myBookings={role === "admin" ? [] : myBookings}
+          myBookings={isAdminPreview ? [] : myBookings}
         />
       </main>
     </>

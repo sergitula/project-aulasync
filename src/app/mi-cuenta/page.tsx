@@ -51,21 +51,21 @@ async function StudentLedgerContent() {
     balance > 0
       ? "Saldo pendiente a pagar"
       : balance < 0
-        ? "Saldo a favor"
+        ? "Saldo a favor (crédito disponible)"
         : "Cuenta al día";
 
   const balanceColor =
     balance > 0
-      ? "text-amber-800"
+      ? "text-amber-800 dark:text-amber-300"
       : balance < 0
-        ? "text-[#1E3A8A]"
+        ? "text-emerald-700 dark:text-[#6EE7B7]"
         : "text-[#0F766E]";
 
   const balanceBg =
     balance > 0
       ? "border-amber-200/80 bg-amber-50/40"
       : balance < 0
-        ? "border-blue-200/80 bg-blue-50/40"
+        ? "border-emerald-200 bg-emerald-50/70"
         : "border-teal-200/80 bg-teal-50/40";
 
   return (

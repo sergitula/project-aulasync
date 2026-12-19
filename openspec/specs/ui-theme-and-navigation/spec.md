@@ -82,3 +82,10 @@ En la grilla de `/horarios`, seleccionar cualquier franja disponible SHALL despl
 #### Scenario: Alumno cambia de franja desde la parte inferior de la tabla
 - **WHEN** un alumno ya seleccionó una franja y luego hace clic en otra franja ubicada más abajo en la tabla
 - **THEN** la ventana realiza scroll suave hasta el panel de reserva actualizado.
+
+### Requirement: Cambio de vista Docente / Alumno para administradores
+Los usuarios con rol real `admin` SHALL contar con un botón en el menú desplegable de su perfil para alternar entre "Vista Docente" y "Vista Alumno" sin modificar su rol en la base de datos.
+
+#### Scenario: Administrador activa Vista Alumno y vuelve a Vista Docente
+- **WHEN** un administrador hace clic en "Cambiar a vista Alumno" en el menú de su perfil
+- **THEN** la navegación y `/horarios` muestran la experiencia exacta de un alumno habilitado, manteniendo en el menú del perfil la opción "Volver a vista Docente" para regresar inmediatamente.
