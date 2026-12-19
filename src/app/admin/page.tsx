@@ -560,14 +560,14 @@ async function AdminDashboardContent() {
           {hasAlerts ? (
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5">
               <div className="flex items-center gap-2">
-                <LuTriangleAlert className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
+                <LuTriangleAlert className="h-4.5 w-4.5 text-red-600 dark:text-red-400" />
                 <h2 className="text-base font-semibold text-slate-900">
                   Pendientes de atención
                 </h2>
               </div>
 
               {pendingApprovalCount > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-amber-200/70 border-l-amber-500 bg-amber-50/35 px-3.5 py-3 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/15 dark:text-amber-200">
                   <p>
                     <strong>{pendingApprovalCount} alumno(s)</strong> esperando
                     tu alta docente para reservar turnos online.
@@ -582,7 +582,7 @@ async function AdminDashboardContent() {
               ) : null}
 
               {pastUnclosedSessions.length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-3 text-xs text-red-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-red-200/70 border-l-red-500 bg-red-50/40 px-3.5 py-3 text-xs text-red-900 dark:border-red-500/35 dark:bg-red-950/20 dark:text-red-200">
                   <p>
                     <strong>{pastUnclosedSessions.length} clase(s)</strong> ya
                     pasaron y todavía no fueron marcadas como{" "}
