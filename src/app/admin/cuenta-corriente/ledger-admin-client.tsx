@@ -1,9 +1,16 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
 import { formatCurrency } from "@/lib/format-currency";
+import {
+  inputBorderClass,
+  validatePositiveAmount,
+  validateShortText,
+} from "@/lib/validations/forms";
 import {
   clearEarningsResetByAdmin,
   deleteLedgerEntryByAdmin,
@@ -79,6 +86,42 @@ export function LedgerAdminClient({
   const [openLedgerPanel, setOpenLedgerPanel] = useState<
     "none" | "payment" | "charge"
   >("none");
+
+  const paymentForm = useForm<{
+    student_id: string;
+    payment_kind: string;
+    amount: string;
+    occurred_date: string;
+    payment_method: string;
+    note: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      student_id: "",
+      payment_kind: "normal",
+      amount: "",
+      occurred_date: todayIso,
+      payment_method: "transferencia",
+      note: "",
+    },
+  });
+
+  const chargeForm = useForm<{
+    student_id: string;
+    amount: string;
+    occurred_date: string;
+    note: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      student_id: "",
+      amount: "",
+      occurred_date: todayIso,
+      note: "",
+    },
+  });
 
   const studentMap = useMemo(() => {
     const map = new Map<string, LedgerStudentItem>();
@@ -256,19 +299,40 @@ export function LedgerAdminClient({
             automáticamente a medida que marcás sus clases como dictadas.
           </p>
 
-          <form action={formAction} className="mt-5 space-y-4">
+          <form
+            noValidate
+            onSubmit={paymentForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("student_id", vals.student_id);
+              fd.set("payment_kind", vals.payment_kind);
+              fd.set("amount", vals.amount);
+              fd.set("occurred_date", vals.occurred_date);
+              fd.set("payment_method", vals.payment_method);
+              fd.set("note", vals.note);
+              startTransition(() => formAction(fd));
+              paymentForm.reset({
+                student_id: vals.student_id,
+                payment_kind: "normal",
+                amount: "",
+                occurred_date: todayIso,
+                payment_method: vals.payment_method,
+                note: "",
+              });
+            })}
+            className="mt-5 space-y-4"
+          >
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Alumno
                 </label>
                 <select
-                  name="student_id"
-                  required
-                  defaultValue={
-                    selectedStudentId !== "all" ? selectedStudentId : ""
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  {...paymentForm.register("student_id", {
+                    required: "Seleccioná un alumno.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(paymentForm.formState.errors.student_id)
+                  )}`}
                 >
                   <option value="">Seleccionar alumno...</option>
                   {students.map((st) => (
@@ -278,14 +342,16 @@ export function LedgerAdminClient({
                     </option>
                   ))}
                 </select>
+                <FieldError
+                  message={paymentForm.formState.errors.student_id?.message}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Tipo de pago
                 </label>
                 <select
-                  name="payment_kind"
-                  defaultValue="normal"
+                  {...paymentForm.register("payment_kind")}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="normal">Pago normal / abono</option>
@@ -299,13 +365,18 @@ export function LedgerAdminClient({
                   Monto ({currency})
                 </label>
                 <input
-                  name="amount"
                   type="number"
                   step="0.01"
-                  min={0.01}
-                  required
                   placeholder="Ej. 100000"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...paymentForm.register("amount", {
+                    validate: (v) => validatePositiveAmount(v, "El monto"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(paymentForm.formState.errors.amount)
+                  )}`}
+                />
+                <FieldError
+                  message={paymentForm.formState.errors.amount?.message}
                 />
               </div>
               <div>
@@ -313,11 +384,16 @@ export function LedgerAdminClient({
                   Fecha del pago
                 </label>
                 <input
-                  name="occurred_date"
                   type="date"
-                  required
-                  defaultValue={todayIso}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...paymentForm.register("occurred_date", {
+                    required: "Indicá la fecha del pago.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(paymentForm.formState.errors.occurred_date)
+                  )}`}
+                />
+                <FieldError
+                  message={paymentForm.formState.errors.occurred_date?.message}
                 />
               </div>
               <div>
@@ -325,8 +401,7 @@ export function LedgerAdminClient({
                   Medio de pago
                 </label>
                 <select
-                  name="payment_method"
-                  defaultValue="transferencia"
+                  {...paymentForm.register("payment_method")}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="transferencia">Transferencia</option>
@@ -340,9 +415,9 @@ export function LedgerAdminClient({
                   Nota aclaratoria (opcional)
                 </label>
                 <input
-                  name="note"
                   type="text"
                   placeholder="Ej. Pack 10 hs adelantado"
+                  {...paymentForm.register("note")}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
               </div>
@@ -377,19 +452,36 @@ export function LedgerAdminClient({
             registrarse en AulaSync (ej. clases adeudadas de meses anteriores).
           </p>
 
-          <form action={chargeAction} className="mt-5 space-y-4">
+          <form
+            noValidate
+            onSubmit={chargeForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("student_id", vals.student_id);
+              fd.set("amount", vals.amount);
+              fd.set("occurred_date", vals.occurred_date);
+              fd.set("note", vals.note);
+              startTransition(() => chargeAction(fd));
+              chargeForm.reset({
+                student_id: vals.student_id,
+                amount: "",
+                occurred_date: todayIso,
+                note: "",
+              });
+            })}
+            className="mt-5 space-y-4"
+          >
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Alumno
                 </label>
                 <select
-                  name="student_id"
-                  required
-                  defaultValue={
-                    selectedStudentId !== "all" ? selectedStudentId : ""
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  {...chargeForm.register("student_id", {
+                    required: "Seleccioná un alumno.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.student_id)
+                  )}`}
                 >
                   <option value="">Seleccionar alumno...</option>
                   {students.map((st) => (
@@ -399,19 +491,28 @@ export function LedgerAdminClient({
                     </option>
                   ))}
                 </select>
+                <FieldError
+                  message={chargeForm.formState.errors.student_id?.message}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Monto adeudado ({currency})
                 </label>
                 <input
-                  name="amount"
                   type="number"
                   step="0.01"
-                  min={0.01}
-                  required
                   placeholder="Ej. 80000"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...chargeForm.register("amount", {
+                    validate: (v) =>
+                      validatePositiveAmount(v, "El monto adeudado"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.amount)
+                  )}`}
+                />
+                <FieldError
+                  message={chargeForm.formState.errors.amount?.message}
                 />
               </div>
               <div>
@@ -419,11 +520,16 @@ export function LedgerAdminClient({
                   Fecha de referencia
                 </label>
                 <input
-                  name="occurred_date"
                   type="date"
-                  required
-                  defaultValue={todayIso}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...chargeForm.register("occurred_date", {
+                    required: "Indicá una fecha.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.occurred_date)
+                  )}`}
+                />
+                <FieldError
+                  message={chargeForm.formState.errors.occurred_date?.message}
                 />
               </div>
               <div>
@@ -431,11 +537,18 @@ export function LedgerAdminClient({
                   Motivo / detalle
                 </label>
                 <input
-                  name="note"
                   type="text"
-                  required
                   placeholder="Ej. Clases pendientes previas a AulaSync"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...chargeForm.register("note", {
+                    validate: (v) =>
+                      validateShortText(v, 3, 200, "El motivo"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.note)
+                  )}`}
+                />
+                <FieldError
+                  message={chargeForm.formState.errors.note?.message}
                 />
               </div>
             </div>

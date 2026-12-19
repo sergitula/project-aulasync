@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import {
   LuArchive,
   LuChevronDown,
@@ -13,7 +14,14 @@ import {
   LuUserPlus,
 } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
 import type { Database } from "@/types/database.types";
+import {
+  inputBorderClass,
+  validateEmailOptional,
+  validatePersonName,
+  validateWhatsappField,
+} from "@/lib/validations/forms";
 import {
   createManualStudent,
   deleteStudentByAdmin,
@@ -583,6 +591,24 @@ export function StudentsManager({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [showCreateForm, setShowCreateForm] = useState(false);
 
+  const createStudentForm = useForm<{
+    first_name: string;
+    last_name: string;
+    whatsapp: string;
+    email: string;
+    teacher_notes: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      first_name: "",
+      last_name: "",
+      whatsapp: "",
+      email: "",
+      teacher_notes: "",
+    },
+  });
+
   const counts = useMemo(() => {
     let active = 0;
     let pendingApproval = 0;
@@ -671,7 +697,20 @@ export function StudentsManager({
           automáticamente.
         </p>
 
-        <form action={createAction} className="mt-5 space-y-4">
+        <form
+          noValidate
+          onSubmit={createStudentForm.handleSubmit((vals) => {
+            const fd = new FormData();
+            fd.set("first_name", vals.first_name);
+            fd.set("last_name", vals.last_name);
+            fd.set("whatsapp", vals.whatsapp);
+            fd.set("email", vals.email);
+            fd.set("teacher_notes", vals.teacher_notes);
+            startTransition(() => createAction(fd));
+            createStudentForm.reset();
+          })}
+          className="mt-5 space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
@@ -682,11 +721,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-first-name"
-                name="first_name"
                 type="text"
-                required
                 placeholder="Ej. Lucas"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("first_name", {
+                  validate: (v) => validatePersonName(v, "el nombre real"),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.first_name)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.first_name?.message}
               />
             </div>
             <div>
@@ -698,11 +743,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-last-name"
-                name="last_name"
                 type="text"
-                required
                 placeholder="Ej. Gómez"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("last_name", {
+                  validate: (v) => validatePersonName(v, "el apellido"),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.last_name)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.last_name?.message}
               />
             </div>
             <div>
@@ -714,11 +765,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-whatsapp"
-                name="whatsapp"
                 type="tel"
-                required
                 placeholder="Ej. +54 9 383 4043809"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("whatsapp", {
+                  validate: (v) => validateWhatsappField(v, true),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.whatsapp)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.whatsapp?.message}
               />
             </div>
             <div>
@@ -730,10 +787,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-email"
-                name="email"
                 type="email"
                 placeholder="alumno@gmail.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("email", {
+                  validate: (v) => validateEmailOptional(v),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.email)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.email?.message}
               />
             </div>
           </div>
@@ -747,9 +811,9 @@ export function StudentsManager({
             </label>
             <textarea
               id="manual-teacher-notes"
-              name="teacher_notes"
               rows={2}
               placeholder="Ej. Secundaria 5° año · Prepara ingreso universitario"
+              {...createStudentForm.register("teacher_notes")}
               className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
             />
           </div>

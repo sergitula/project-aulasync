@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import {
-  LuArrowRight,
   LuBookOpen,
   LuCalendarDays,
   LuCircleCheck,
@@ -18,7 +17,6 @@ import {
 import { requireAdmin } from "@/lib/auth/session";
 import {
   addDaysIso,
-  formatDurationMinutes,
   formatIsoDateLong,
   formatTimeShort,
   getNowTimeShortInTimeZone,
@@ -28,7 +26,7 @@ import {
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
 import { PageLoadingState } from "@/components/page-loading-state";
-import { UpcomingSessionNotifyButton } from "./upcoming-session-notify-button";
+import { UpcomingSessionsPanel } from "./upcoming-sessions-panel";
 
 interface ActiveBookingRow {
   id: string;
@@ -303,7 +301,7 @@ async function AdminDashboardContent() {
   const weekSessionsCount = upcomingSessions.filter(
     (s) => s.slotDate <= weekIso
   ).length;
-  const nextFiveSessions = upcomingSessions.slice(0, 5);
+  const upcomingPanelSessions = upcomingSessions.slice(0, 15);
 
   // 4. Clases dictadas este mes
   const rawTaught = (taughtMonthRes.data ?? []) as unknown as TaughtBookingRow[];
@@ -551,80 +549,12 @@ async function AdminDashboardContent() {
 
         {/* Pendientes de atención + Próximas clases */}
         <section className="mt-6 grid gap-4 lg:grid-cols-12">
-          {/* Próximas clases */}
-          <div
-            className={`rounded-2xl border border-slate-200 bg-white p-5 ${
-              hasAlerts ? "lg:col-span-7" : "lg:col-span-12"
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Próximas clases
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tus siguientes sesiones activas ordenadas por horario.
-                </p>
-              </div>
-              <Link
-                href="/admin/horarios"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-[#6EE7B7]"
-              >
-                Ver agenda completa
-                <LuArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {nextFiveSessions.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
-                No hay próximas clases reservadas por el momento.
-              </p>
-            ) : (
-              <ul className="mt-4 divide-y divide-slate-100">
-                {nextFiveSessions.map((session) => (
-                  <li
-                    key={session.sessionGroupId}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
-                        {session.studentName}{" "}
-                        <span className="font-normal text-slate-500">
-                          · {session.subjectLabel}
-                        </span>
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                        <span className="capitalize">
-                          {session.slotDate === todayIso
-                            ? "Hoy"
-                            : formatIsoDateLong(session.slotDate)}
-                        </span>
-                        <span>·</span>
-                        <span className="font-mono font-medium text-slate-700">
-                          {formatTimeShort(session.startTime)}–
-                          {formatTimeShort(session.endTime)}
-                        </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
-                          {formatDurationMinutes(session.totalMinutes)}
-                        </span>
-                        <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                          {session.modality === "virtual"
-                            ? "Virtual"
-                            : "Presencial"}
-                        </span>
-                      </div>
-                    </div>
-                    <UpcomingSessionNotifyButton
-                      sessionGroupId={session.sessionGroupId}
-                      status={session.status}
-                      confirmationSentAt={session.confirmationSentAt}
-                      hasEmail={session.hasStudentEmail}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <UpcomingSessionsPanel
+            sessions={upcomingPanelSessions}
+            todayIso={todayIso}
+            nowTimeShort={nowTimeShort}
+            hasAlerts={hasAlerts}
+          />
 
           {/* Pendientes de atención */}
           {hasAlerts ? (
@@ -701,15 +631,15 @@ async function AdminDashboardContent() {
           ) : null}
         </section>
 
-        {/* Accesos rápidos */}
-        <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Accesos rápidos (filas finales centradas automáticamente) */}
+        <section className="mt-6 flex flex-wrap justify-center gap-3">
           {cards.map((card) => {
             const Icon = card.icon;
             return (
               <Link
                 key={card.href}
                 href={card.href}
-                className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/50"
+                className="group flex w-full items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/50 sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]"
               >
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-[#6EE7B7]">
                   <Icon className="h-4.5 w-4.5" />

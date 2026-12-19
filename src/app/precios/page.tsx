@@ -166,7 +166,7 @@ async function PublicPricingContent() {
               El docente aún no publicó tarifas en la cartelera.
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap justify-center gap-5">
               {items.map((item) => {
                 const info = TYPE_LABELS[item.item_type] ?? {
                   label: item.item_type,
@@ -175,7 +175,7 @@ async function PublicPricingContent() {
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+                    className="flex w-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.834rem)]"
                   >
                     <div className="space-y-3">
                       <span

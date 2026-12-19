@@ -1,10 +1,17 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
+import { useForm } from "react-hook-form";
 import { LuBell, LuClock, LuMail, LuSettings } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
 import type { Database } from "@/types/database.types";
 import { formatDurationMinutes } from "@/lib/date-utils";
+import {
+  inputBorderClass,
+  validateEmailOptional,
+  validateIntegerRange,
+} from "@/lib/validations/forms";
 import {
   clearNotificationLogsByAdmin,
   triggerPendingConfirmationsByAdmin,
@@ -72,6 +79,23 @@ export function ConfigAdminClient({
   const [teacherLeadMinutes, setTeacherLeadMinutes] = useState<number>(
     settings.teacher_reminder_lead_minutes
   );
+
+  const teacherForm = useForm<{
+    teacher_notification_email: string;
+    teacher_notify_on_booking_changes: boolean;
+    teacher_reminder_enabled: boolean;
+    teacher_reminder_lead_minutes: number;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      teacher_notification_email: settings.teacher_notification_email ?? "",
+      teacher_notify_on_booking_changes:
+        settings.teacher_notify_on_booking_changes,
+      teacher_reminder_enabled: settings.teacher_reminder_enabled,
+      teacher_reminder_lead_minutes: settings.teacher_reminder_lead_minutes,
+    },
+  });
 
   // Configuración general
   const [settingsState, settingsAction, isSavingSettings] = useActionState<
@@ -328,17 +352,43 @@ export function ConfigAdminClient({
             antes de cada clase.
           </p>
 
-          <form action={teacherNotifAction} className="mt-5 space-y-5">
+          <form
+            noValidate
+            onSubmit={teacherForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("teacher_notification_email", vals.teacher_notification_email);
+              if (vals.teacher_notify_on_booking_changes) {
+                fd.set("teacher_notify_on_booking_changes", "on");
+              }
+              if (vals.teacher_reminder_enabled) {
+                fd.set("teacher_reminder_enabled", "on");
+              }
+              fd.set(
+                "teacher_reminder_lead_minutes",
+                String(vals.teacher_reminder_lead_minutes)
+              );
+              startTransition(() => teacherNotifAction(fd));
+            })}
+            className="mt-5 space-y-5"
+          >
             <div className="max-w-md">
               <label className="block text-xs font-medium text-slate-700">
                 Correo destino del docente
               </label>
               <input
-                name="teacher_notification_email"
                 type="email"
-                defaultValue={settings.teacher_notification_email ?? ""}
                 placeholder="Ej. franck3914@gmail.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...teacherForm.register("teacher_notification_email", {
+                  validate: (v) => validateEmailOptional(v),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(teacherForm.formState.errors.teacher_notification_email)
+                )}`}
+              />
+              <FieldError
+                message={
+                  teacherForm.formState.errors.teacher_notification_email?.message
+                }
               />
               <p className="mt-1 text-[11px] text-slate-500">
                 Todos los avisos docentes se enviarán exclusivamente a esta
@@ -350,8 +400,7 @@ export function ConfigAdminClient({
               <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-800">
                 <input
                   type="checkbox"
-                  name="teacher_notify_on_booking_changes"
-                  defaultChecked={settings.teacher_notify_on_booking_changes}
+                  {...teacherForm.register("teacher_notify_on_booking_changes")}
                   className="mt-0.5 rounded border-slate-300"
                 />
                 <span>
@@ -369,8 +418,7 @@ export function ConfigAdminClient({
               <label className="flex cursor-pointer items-start gap-2.5 border-t border-slate-200 pt-3 text-sm text-slate-800">
                 <input
                   type="checkbox"
-                  name="teacher_reminder_enabled"
-                  defaultChecked={settings.teacher_reminder_enabled}
+                  {...teacherForm.register("teacher_reminder_enabled")}
                   className="mt-0.5 rounded border-slate-300"
                 />
                 <span>
@@ -390,21 +438,31 @@ export function ConfigAdminClient({
                 </label>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <input
-                    name="teacher_reminder_lead_minutes"
                     type="number"
-                    min={5}
-                    max={1440}
-                    value={teacherLeadMinutes}
-                    onChange={(e) =>
-                      setTeacherLeadMinutes(Number(e.target.value))
-                    }
-                    className="w-28 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                    {...teacherForm.register("teacher_reminder_lead_minutes", {
+                      valueAsNumber: true,
+                      onChange: (e) =>
+                        setTeacherLeadMinutes(Number(e.target.value)),
+                      validate: (v) =>
+                        validateIntegerRange(v, 5, 1440, "La antelación"),
+                    })}
+                    className={`w-28 rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-900 ${inputBorderClass(
+                      Boolean(
+                        teacherForm.formState.errors
+                          .teacher_reminder_lead_minutes
+                      )
+                    )}`}
                   />
                   {[15, 30, 60, 120].map((m) => (
                     <button
                       key={m}
                       type="button"
-                      onClick={() => setTeacherLeadMinutes(m)}
+                      onClick={() => {
+                        setTeacherLeadMinutes(m);
+                        teacherForm.setValue("teacher_reminder_lead_minutes", m, {
+                          shouldValidate: true,
+                        });
+                      }}
                       className={
                         teacherLeadMinutes === m
                           ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-semibold text-white"
@@ -415,6 +473,12 @@ export function ConfigAdminClient({
                     </button>
                   ))}
                 </div>
+                <FieldError
+                  message={
+                    teacherForm.formState.errors.teacher_reminder_lead_minutes
+                      ?.message
+                  }
+                />
                 <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
                   Equivale a: {formatMinutesWithHours(teacherLeadMinutes)} antes
                   de empezar la clase.

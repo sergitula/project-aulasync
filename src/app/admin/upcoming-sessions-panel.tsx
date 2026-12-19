@@ -1,0 +1,201 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { LuArrowRight } from "react-icons/lu";
+import {
+  formatDurationMinutes,
+  formatIsoDateLong,
+  formatTimeShort,
+} from "@/lib/date-utils";
+import { classifyUpcomingSessionUrgency } from "@/lib/session-urgency";
+import { UpcomingSessionNotifyButton } from "./upcoming-session-notify-button";
+
+export interface UpcomingSessionItem {
+  sessionGroupId: string;
+  slotDate: string;
+  startTime: string;
+  endTime: string;
+  totalMinutes: number;
+  status: "booked" | "confirmed";
+  confirmationSentAt: string | null;
+  hasStudentEmail: boolean;
+  modality: "presencial" | "virtual";
+  studentName: string;
+  subjectLabel: string;
+}
+
+export function UpcomingSessionsPanel({
+  sessions,
+  todayIso,
+  nowTimeShort,
+  hasAlerts,
+}: {
+  sessions: UpcomingSessionItem[];
+  todayIso: string;
+  nowTimeShort: string;
+  hasAlerts: boolean;
+}) {
+  const [filter, setFilter] = useState<"today" | "all">("today");
+
+  const todayCount = useMemo(
+    () => sessions.filter((s) => s.slotDate === todayIso).length,
+    [sessions, todayIso]
+  );
+
+  const visibleSessions = useMemo(() => {
+    const base =
+      filter === "today"
+        ? sessions.filter((s) => s.slotDate === todayIso)
+        : sessions;
+    return base.slice(0, 8);
+  }, [sessions, filter, todayIso]);
+
+  return (
+    <div
+      className={`rounded-2xl border border-slate-200 bg-white p-5 ${
+        hasAlerts ? "lg:col-span-7" : "lg:col-span-12"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">
+            Próximas clases
+          </h2>
+          <p className="text-xs text-slate-500">
+            {filter === "today"
+              ? "Sesiones activas de hoy ordenadas por horario."
+              : "Todas tus próximas sesiones activas ordenadas por horario."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setFilter("today")}
+              className={
+                filter === "today"
+                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 font-semibold text-white"
+                  : "rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900"
+              }
+            >
+              Solo hoy ({todayCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className={
+                filter === "all"
+                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 font-semibold text-white"
+                  : "rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900"
+              }
+            >
+              Todas ({sessions.length})
+            </button>
+          </div>
+
+          <Link
+            href="/admin/horarios"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-[#6EE7B7]"
+          >
+            Ver agenda
+            <LuArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {visibleSessions.length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
+          {filter === "today" && sessions.length > 0 ? (
+            <div className="space-y-2">
+              <p>No tenés clases pendientes para hoy.</p>
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="text-xs font-semibold text-emerald-700 hover:underline dark:text-[#6EE7B7]"
+              >
+                Ver las {sessions.length} clase(s) de próximos días →
+              </button>
+            </div>
+          ) : (
+            <p>No hay próximas clases reservadas por el momento.</p>
+          )}
+        </div>
+      ) : (
+        <ul className="mt-4 space-y-2.5">
+          {visibleSessions.map((session) => {
+            const urgency = classifyUpcomingSessionUrgency({
+              slotDate: session.slotDate,
+              startTime: session.startTime,
+              todayIso,
+              nowTimeShort,
+              status: session.status,
+            });
+
+            const borderStyle =
+              urgency.level === "urgent_today"
+                ? "border-l-4 border-l-red-500 border-red-200/70 bg-red-50/40 dark:border-red-500/35 dark:bg-red-950/20"
+                : urgency.level === "today"
+                  ? "border-l-4 border-l-amber-500 border-amber-200/70 bg-amber-50/35 dark:border-amber-500/35 dark:bg-amber-950/15"
+                  : "border-l-4 border-l-sky-500/50 border-slate-200 bg-slate-50/40";
+
+            return (
+              <li
+                key={session.sessionGroupId}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-3 ${borderStyle}`}
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate text-sm font-medium text-slate-900">
+                      {session.studentName}{" "}
+                      <span className="font-normal text-slate-500">
+                        · {session.subjectLabel}
+                      </span>
+                    </p>
+                    {urgency.level === "urgent_today" && urgency.badgeLabel ? (
+                      <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-red-700 dark:text-red-300">
+                        {urgency.badgeLabel}
+                      </span>
+                    ) : urgency.level === "today" ? (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-800 dark:text-amber-300">
+                        HOY
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <span className="capitalize">
+                      {session.slotDate === todayIso
+                        ? "Hoy"
+                        : formatIsoDateLong(session.slotDate)}
+                    </span>
+                    <span>·</span>
+                    <span className="font-mono font-medium text-slate-700">
+                      {formatTimeShort(session.startTime)}–
+                      {formatTimeShort(session.endTime)}
+                    </span>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                      {formatDurationMinutes(session.totalMinutes)}
+                    </span>
+                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                      {session.modality === "virtual"
+                        ? "Virtual"
+                        : "Presencial"}
+                    </span>
+                  </div>
+                </div>
+
+                <UpcomingSessionNotifyButton
+                  sessionGroupId={session.sessionGroupId}
+                  status={session.status}
+                  confirmationSentAt={session.confirmationSentAt}
+                  hasEmail={session.hasStudentEmail}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

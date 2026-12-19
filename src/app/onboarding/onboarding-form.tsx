@@ -1,18 +1,27 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
+import { useForm } from "react-hook-form";
+import { FieldError } from "@/components/field-error";
+import {
+  inputBorderClass,
+  validatePersonName,
+  validateWhatsappField,
+} from "@/lib/validations/forms";
 import {
   completeOnboarding,
   type OnboardingActionState,
 } from "./actions";
 
+interface OnboardingFormValues {
+  first_name: string;
+  last_name: string;
+  whatsapp: string;
+}
+
 interface OnboardingFormProps {
   email: string;
-  initialValues: {
-    first_name: string;
-    last_name: string;
-    whatsapp: string;
-  };
+  initialValues: OnboardingFormValues;
 }
 
 export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
@@ -26,8 +35,34 @@ export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
     initialState
   );
 
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<OnboardingFormValues>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: initialValues,
+  });
+
+  const onValidSubmit = (values: OnboardingFormValues) => {
+    const fd = new FormData();
+    fd.set("first_name", values.first_name);
+    fd.set("last_name", values.last_name);
+    fd.set("whatsapp", values.whatsapp);
+    startTransition(() => formAction(fd));
+  };
+
+  const firstNameError = errors.first_name?.message ?? state.errors.first_name;
+  const lastNameError = errors.last_name?.message ?? state.errors.last_name;
+  const whatsappError = errors.whatsapp?.message ?? state.errors.whatsapp;
+
   return (
-    <form action={formAction} noValidate className="space-y-5">
+    <form
+      onSubmit={handleSubmit(onValidSubmit)}
+      noValidate
+      className="space-y-5"
+    >
       <div>
         <label
           htmlFor="email"
@@ -59,20 +94,18 @@ export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
           </label>
           <input
             id="first_name"
-            name="first_name"
             type="text"
             autoComplete="given-name"
-            required
-            defaultValue={state.values.first_name}
             placeholder="Ej. Sofía"
-            aria-invalid={Boolean(state.errors.first_name)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1E3A8A] focus:outline-2 focus:outline-offset-0 focus:outline-[#1E3A8A]/20"
+            aria-invalid={Boolean(firstNameError)}
+            {...register("first_name", {
+              validate: (v) => validatePersonName(v, "tu nombre real"),
+            })}
+            className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${inputBorderClass(
+              Boolean(firstNameError)
+            )}`}
           />
-          {state.errors.first_name ? (
-            <p className="mt-1.5 text-xs text-red-700">
-              {state.errors.first_name}
-            </p>
-          ) : null}
+          <FieldError message={firstNameError} />
         </div>
 
         <div>
@@ -84,20 +117,18 @@ export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
           </label>
           <input
             id="last_name"
-            name="last_name"
             type="text"
             autoComplete="family-name"
-            required
-            defaultValue={state.values.last_name}
             placeholder="Ej. Fernández"
-            aria-invalid={Boolean(state.errors.last_name)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1E3A8A] focus:outline-2 focus:outline-offset-0 focus:outline-[#1E3A8A]/20"
+            aria-invalid={Boolean(lastNameError)}
+            {...register("last_name", {
+              validate: (v) => validatePersonName(v, "tu apellido"),
+            })}
+            className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${inputBorderClass(
+              Boolean(lastNameError)
+            )}`}
           />
-          {state.errors.last_name ? (
-            <p className="mt-1.5 text-xs text-red-700">
-              {state.errors.last_name}
-            </p>
-          ) : null}
+          <FieldError message={lastNameError} />
         </div>
       </div>
 
@@ -110,17 +141,19 @@ export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
         </label>
         <input
           id="whatsapp"
-          name="whatsapp"
           type="tel"
           autoComplete="tel"
-          required
-          defaultValue={state.values.whatsapp}
           placeholder="Ej. +54 9 11 2345-6789"
-          aria-invalid={Boolean(state.errors.whatsapp)}
-          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1E3A8A] focus:outline-2 focus:outline-offset-0 focus:outline-[#1E3A8A]/20"
+          aria-invalid={Boolean(whatsappError)}
+          {...register("whatsapp", {
+            validate: (v) => validateWhatsappField(v, true),
+          })}
+          className={`mt-1.5 w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${inputBorderClass(
+            Boolean(whatsappError)
+          )}`}
         />
-        {state.errors.whatsapp ? (
-          <p className="mt-1.5 text-xs text-red-700">{state.errors.whatsapp}</p>
+        {whatsappError ? (
+          <FieldError message={whatsappError} />
         ) : (
           <p className="mt-1.5 text-xs text-slate-500">
             Incluí código de área. Queda guardado en tu ficha de contacto.

@@ -1,8 +1,16 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
+import { useForm } from "react-hook-form";
 import { LuChevronDown, LuPhone, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
+import {
+  inputBorderClass,
+  validateNonNegativeAmount,
+  validateShortText,
+  validateWhatsappField,
+} from "@/lib/validations/forms";
 import type { Database } from "@/types/database.types";
 import { formatCurrency } from "@/lib/format-currency";
 import {
@@ -173,6 +181,40 @@ export function PricingManager({
   const [showCreateForm, setShowCreateForm] = useState(items.length === 0);
   const [showContactForm, setShowContactForm] = useState(false);
 
+  const contactForm = useForm<{
+    teacher_display_name: string;
+    teacher_whatsapp: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      teacher_display_name: teacherDisplayName,
+      teacher_whatsapp: teacherWhatsapp,
+    },
+  });
+
+  const createForm = useForm<{
+    title: string;
+    item_type: string;
+    price_amount: string;
+    sort_order: string;
+    description: string;
+    conditions: string;
+    is_default_base_rate: boolean;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      title: "",
+      item_type: "single_class",
+      price_amount: "",
+      sort_order: String(items.length + 1),
+      description: "",
+      conditions: "",
+      is_default_base_rate: items.length === 0,
+    },
+  });
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -229,19 +271,36 @@ export function PricingManager({
             <code>/precios</code> junto al botón directo de WhatsApp.
           </p>
 
-          <form action={contactAction} className="mt-4 space-y-4">
+          <form
+            noValidate
+            onSubmit={contactForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("teacher_display_name", vals.teacher_display_name);
+              fd.set("teacher_whatsapp", vals.teacher_whatsapp);
+              startTransition(() => contactAction(fd));
+            })}
+            className="mt-4 space-y-4"
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Nombre del profesor
                 </label>
                 <input
-                  name="teacher_display_name"
                   type="text"
-                  required
-                  defaultValue={teacherDisplayName}
                   placeholder="Ej. Franco Tula"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...contactForm.register("teacher_display_name", {
+                    validate: (v) =>
+                      validateShortText(v, 2, 80, "El nombre del profesor"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(contactForm.formState.errors.teacher_display_name)
+                  )}`}
+                />
+                <FieldError
+                  message={
+                    contactForm.formState.errors.teacher_display_name?.message
+                  }
                 />
               </div>
               <div>
@@ -249,11 +308,19 @@ export function PricingManager({
                   Teléfono / WhatsApp (con código de área o país)
                 </label>
                 <input
-                  name="teacher_whatsapp"
                   type="text"
-                  defaultValue={teacherWhatsapp}
                   placeholder="Ej. +54 9 383 4043809"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...contactForm.register("teacher_whatsapp", {
+                    validate: (v) => validateWhatsappField(v, false),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(contactForm.formState.errors.teacher_whatsapp)
+                  )}`}
+                />
+                <FieldError
+                  message={
+                    contactForm.formState.errors.teacher_whatsapp?.message
+                  }
                 />
               </div>
             </div>
@@ -291,27 +358,53 @@ export function PricingManager({
           automáticamente al marcar una clase como &quot;Dictada&quot;.
         </p>
 
-        <form action={formAction} className="mt-5 space-y-4">
+        <form
+          noValidate
+          onSubmit={createForm.handleSubmit((vals) => {
+            const fd = new FormData();
+            fd.set("title", vals.title);
+            fd.set("item_type", vals.item_type);
+            fd.set("price_amount", vals.price_amount);
+            fd.set("sort_order", vals.sort_order);
+            fd.set("description", vals.description);
+            fd.set("conditions", vals.conditions);
+            if (vals.is_default_base_rate) fd.set("is_default_base_rate", "on");
+            startTransition(() => formAction(fd));
+            createForm.reset({
+              title: "",
+              item_type: "single_class",
+              price_amount: "",
+              sort_order: String(items.length + 2),
+              description: "",
+              conditions: "",
+              is_default_base_rate: false,
+            });
+          })}
+          className="mt-5 space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-slate-700">
                 Título
               </label>
               <input
-                name="title"
                 type="text"
-                required
                 placeholder="Ej. Hora de clase particular"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createForm.register("title", {
+                  validate: (v) => validateShortText(v, 2, 100, "El título"),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createForm.formState.errors.title)
+                )}`}
               />
+              <FieldError message={createForm.formState.errors.title?.message} />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">
                 Tipo
               </label>
               <select
-                name="item_type"
-                defaultValue="single_class"
+                {...createForm.register("item_type")}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
               >
                 <option value="single_class">Clase individual</option>
@@ -324,13 +417,21 @@ export function PricingManager({
                 Precio ({currency})
               </label>
               <input
-                name="price_amount"
                 type="number"
                 step="0.01"
-                min={0}
-                required
                 placeholder="Ej. 10000"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createForm.register("price_amount", {
+                  validate: (v) =>
+                    v.trim() === ""
+                      ? "Ingresá un precio."
+                      : validateNonNegativeAmount(v, "El precio"),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createForm.formState.errors.price_amount)
+                )}`}
+              />
+              <FieldError
+                message={createForm.formState.errors.price_amount?.message}
               />
             </div>
             <div>
@@ -338,9 +439,8 @@ export function PricingManager({
                 Orden visual
               </label>
               <input
-                name="sort_order"
                 type="number"
-                defaultValue={items.length + 1}
+                {...createForm.register("sort_order")}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
             </div>
@@ -352,8 +452,8 @@ export function PricingManager({
                 Descripción (opcional)
               </label>
               <textarea
-                name="description"
                 rows={3}
+                {...createForm.register("description")}
                 placeholder="Ej. 60 minutos personalizados de Matemática, Física o Química. Incluye material de práctica."
                 className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
@@ -363,8 +463,8 @@ export function PricingManager({
                 Condiciones (opcional)
               </label>
               <textarea
-                name="conditions"
                 rows={3}
+                {...createForm.register("conditions")}
                 placeholder="Ej. Válido para consumir en 30 días. Se abona por transferencia o efectivo."
                 className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
@@ -374,8 +474,7 @@ export function PricingManager({
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
             <input
               type="checkbox"
-              name="is_default_base_rate"
-              defaultChecked={items.length === 0}
+              {...createForm.register("is_default_base_rate")}
               className="rounded border-slate-300"
             />
             Usar como tarifa base sugerida por hora al marcar clases como

@@ -89,3 +89,17 @@ Los usuarios con rol real `admin` SHALL contar con un botón en el menú despleg
 #### Scenario: Administrador activa Vista Alumno y vuelve a Vista Docente
 - **WHEN** un administrador hace clic en "Cambiar a vista Alumno" en el menú de su perfil
 - **THEN** la navegación y `/horarios` muestran la experiencia exacta de un alumno habilitado, manteniendo en el menú del perfil la opción "Volver a vista Docente" para regresar inmediatamente.
+
+### Requirement: Centrado de tarjetas en grillas incompletas
+Las grillas de tarjetas de navegación en `/admin` y la cartelera de tarifas en `/precios` SHALL centrar las filas finales cuando contengan menos de 3 elementos en escritorio.
+
+#### Scenario: Grilla de 7 accesos rápidos en /admin
+- **WHEN** se renderizan las 7 tarjetas de acceso rápido en `/admin` en escritorio
+- **THEN** las 2 filas completas muestran 3 tarjetas cada una y la última tarjeta aparece centrada horizontalmente.
+
+### Requirement: Validación inline campo por campo con react-hook-form
+Todos los formularios principales de creación y edición SHALL validar cada campo en cliente con `react-hook-form` (`noValidate`), resaltando el input inválido en rojo y mostrando el mensaje de error específico debajo del campo.
+
+#### Scenario: Usuario ingresa un dato inválido en un formulario
+- **WHEN** un usuario deja vacío un campo requerido o ingresa un formato inválido (correo mal formado, monto <= 0, WhatsApp demasiado corto, hora de fin <= hora de inicio)
+- **THEN** el campo se marca con borde rojo y aparece una advertencia clara en rojo directamente debajo de ese input antes de enviar al servidor.
