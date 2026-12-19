@@ -5,6 +5,7 @@ import { LuMessageCircle, LuPhone, LuUser } from "react-icons/lu";
 import { getCurrentSessionProfile } from "@/lib/auth/session";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 
 const TYPE_LABELS: Record<string, { label: string; badge: string }> = {
   single_class: {
@@ -165,7 +166,7 @@ async function PublicPricingContent() {
               El docente aún no publicó tarifas en la cartelera.
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap justify-center gap-5">
               {items.map((item) => {
                 const info = TYPE_LABELS[item.item_type] ?? {
                   label: item.item_type,
@@ -174,7 +175,7 @@ async function PublicPricingContent() {
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+                    className="flex w-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.834rem)]"
                   >
                     <div className="space-y-3">
                       <span
@@ -249,14 +250,11 @@ export default function PublicPricingPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-56 rounded-lg bg-slate-100" />
-          <div className="mt-6 grid gap-5 sm:grid-cols-3">
-            <div className="h-48 rounded-2xl bg-slate-100" />
-            <div className="h-48 rounded-2xl bg-slate-100" />
-            <div className="h-48 rounded-2xl bg-slate-100" />
-          </div>
-        </div>
+        <PageLoadingState
+          icon="pricing"
+          title="Cargando materias y tarifas..."
+          subtitle="Preparando la cartelera vigente"
+        />
       }
     >
       <PublicPricingContent />

@@ -29,6 +29,7 @@ export async function recordPaymentByAdmin(
   const amount = Number(formData.get("amount"));
   const dateIso = String(formData.get("occurred_date") ?? "");
   const methodKey = String(formData.get("payment_method") ?? "transferencia");
+  const paymentKind = String(formData.get("payment_kind") ?? "normal");
   const extraNote = String(formData.get("note") ?? "").trim();
 
   if (!studentId) {
@@ -54,7 +55,11 @@ export async function recordPaymentByAdmin(
       : new Date(`${dateIso}T12:00:00Z`).toISOString();
 
   const methodLabel = PAYMENT_METHOD_LABELS[methodKey] ?? "Transferencia";
-  const finalNote = extraNote ? `${methodLabel} — ${extraNote}` : methodLabel;
+  const kindPrefix =
+    paymentKind === "advance" ? "Pago adelantado / Seña · " : "";
+  const finalNote = extraNote
+    ? `${kindPrefix}${methodLabel} — ${extraNote}`
+    : `${kindPrefix}${methodLabel}`;
 
   const { error } = await supabase.from("ledger_entries").insert({
     student_id: studentId,
@@ -71,7 +76,72 @@ export async function recordPaymentByAdmin(
 
   revalidatePath("/admin/cuenta-corriente");
   revalidatePath("/mi-cuenta");
-  return { success: `Pago registrado (${methodLabel}).` };
+  revalidatePath("/admin");
+  return {
+    success:
+      paymentKind === "advance"
+        ? `Pago adelantado registrado (${methodLabel}). El crédito se descontará automáticamente de próximas clases dictadas.`
+        : `Pago registrado (${methodLabel}).`,
+  };
+}
+
+export async function recordManualChargeByAdmin(
+  _prev: LedgerActionState,
+  formData: FormData
+): Promise<LedgerActionState> {
+  const { supabase, profile } = await requireAdmin();
+
+  const studentId = String(formData.get("student_id") ?? "");
+  const amount = Number(formData.get("amount"));
+  const dateIso = String(formData.get("occurred_date") ?? "");
+  const reason = String(formData.get("note") ?? "").trim();
+
+  if (!studentId) {
+    return { error: "Seleccioná un alumno." };
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { error: "Ingresá un monto de deuda mayor a cero." };
+  }
+  if (reason.length < 3) {
+    return {
+      error: "Indicá un motivo breve (ej. Saldo pendiente previo a AulaSync).",
+    };
+  }
+
+  const { data: settings } = await supabase
+    .from("app_settings")
+    .select("timezone")
+    .eq("id", 1)
+    .single();
+  const todayIso = getTodayIsoInTimeZone(
+    settings?.timezone ?? "America/Argentina/Buenos_Aires"
+  );
+
+  const occurredAt =
+    !dateIso || dateIso === todayIso
+      ? new Date().toISOString()
+      : new Date(`${dateIso}T12:00:00Z`).toISOString();
+
+  const { error } = await supabase.from("ledger_entries").insert({
+    student_id: studentId,
+    entry_type: "charge",
+    booking_id: null,
+    amount: Math.round(amount * 100) / 100,
+    occurred_at: occurredAt,
+    note: `Deuda previa / cargo manual — ${reason}`,
+    created_by: profile.id,
+  });
+
+  if (error) {
+    return {
+      error: "No se pudo registrar la deuda previa. Intentá nuevamente.",
+    };
+  }
+
+  revalidatePath("/admin/cuenta-corriente");
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/admin");
+  return { success: "Deuda previa / cargo manual registrado correctamente." };
 }
 
 export async function deleteLedgerEntryByAdmin(

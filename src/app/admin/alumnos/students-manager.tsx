@@ -1,28 +1,46 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import {
   LuArchive,
   LuChevronDown,
   LuCircleCheck,
   LuCirclePause,
+  LuLink2,
   LuRotateCcw,
   LuTrash2,
   LuUserCheck,
   LuUserPlus,
 } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
 import type { Database } from "@/types/database.types";
+import {
+  inputBorderClass,
+  validateEmailOptional,
+  validatePersonName,
+  validateWhatsappField,
+} from "@/lib/validations/forms";
 import {
   createManualStudent,
   deleteStudentByAdmin,
+  linkParentToStudentAction,
   toggleStudentActiveByAdmin,
   toggleStudentCanBookByAdmin,
+  unlinkParentFromStudentAction,
   updateStudentByAdmin,
   type StudentActionState,
 } from "./actions";
 
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+
+export interface LinkedChildSummary {
+  linkId: string;
+  studentId: string;
+  studentName: string;
+  label: string;
+}
 
 export interface StudentWithActivity {
   profile: ProfileRow;
@@ -33,6 +51,7 @@ export interface StudentWithActivity {
   activeBookings: number;
   totalBookings: number;
   canHardDelete: boolean;
+  linkedChildren: LinkedChildSummary[];
 }
 
 type StatusFilter =
@@ -206,9 +225,16 @@ function EditStudentRow({
   );
 }
 
-function StudentRow({ item }: { item: StudentWithActivity }) {
+function StudentRow({
+  item,
+  allStudents,
+}: {
+  item: StudentWithActivity;
+  allStudents: StudentWithActivity[];
+}) {
   const { profile: student } = item;
   const [editing, setEditing] = useState(false);
+  const [linkingParent, setLinkingParent] = useState(false);
   const [confirmMode, setConfirmMode] = useState<
     "delete" | "archive" | null
   >(null);
@@ -225,6 +251,21 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
     StudentActionState,
     FormData
   >(toggleStudentCanBookByAdmin, {});
+  const [linkState, linkAction, isLinking] = useActionState<
+    StudentActionState,
+    FormData
+  >(linkParentToStudentAction, {});
+
+  const linkableStudents = useMemo(
+    () =>
+      allStudents.filter(
+        (s) =>
+          s.profile.id !== student.id &&
+          s.profile.is_active &&
+          !item.linkedChildren.some((c) => c.studentId === s.profile.id)
+      ),
+    [allStudents, student.id, item.linkedChildren]
+  );
 
   const fullName =
     student.first_name || student.last_name
@@ -282,6 +323,29 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
               Nota docente: {student.teacher_notes}
             </p>
           ) : null}
+          {item.linkedChildren.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {item.linkedChildren.map((child) => (
+                <form
+                  key={child.linkId}
+                  action={unlinkParentFromStudentAction}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-300/60 bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-medium text-violet-800 dark:border-violet-400/35 dark:text-violet-300"
+                >
+                  <input type="hidden" name="link_id" value={child.linkId} />
+                  <span>
+                    {child.label} de <strong>{child.studentName}</strong>
+                  </span>
+                  <button
+                    type="submit"
+                    title="Quitar vínculo"
+                    className="ml-0.5 text-xs font-bold hover:text-red-600"
+                  >
+                    ×
+                  </button>
+                </form>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -325,12 +389,28 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
             type="button"
             onClick={() => {
               setEditing((v) => !v);
+              setLinkingParent(false);
               setConfirmMode(null);
             }}
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             {editing ? "Cerrar" : "Editar datos"}
           </button>
+
+          {student.is_active ? (
+            <button
+              type="button"
+              onClick={() => {
+                setLinkingParent((v) => !v);
+                setEditing(false);
+                setConfirmMode(null);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-violet-300/60 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-800 hover:bg-violet-500/20 dark:text-violet-300"
+            >
+              <LuLink2 className="h-3.5 w-3.5" />
+              <span>{linkingParent ? "Cerrar vínculo" : "Padre/Tutor de..."}</span>
+            </button>
+          ) : null}
 
           {!student.is_active ? (
             <form action={toggleAction}>
@@ -387,6 +467,58 @@ function StudentRow({ item }: { item: StudentWithActivity }) {
       ) : null}
       {canBookState.success ? (
         <p className="mt-2 text-xs text-[#0F766E]">{canBookState.success}</p>
+      ) : null}
+      {linkState.error ? (
+        <p className="mt-2 text-xs text-red-700">{linkState.error}</p>
+      ) : null}
+      {linkState.success ? (
+        <p className="mt-2 text-xs text-[#0F766E]">{linkState.success}</p>
+      ) : null}
+
+      {linkingParent ? (
+        <form
+          action={linkAction}
+          className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-violet-200/70 bg-slate-50 p-4"
+        >
+          <input type="hidden" name="parent_id" value={student.id} />
+          <div className="min-w-[200px] flex-1">
+            <label className="block text-xs font-medium text-slate-700">
+              Vincular a {fullName} como Padre / Tutor de:
+            </label>
+            <select
+              name="student_id"
+              required
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            >
+              <option value="">Seleccionar alumno...</option>
+              {linkableStudents.map((s) => (
+                <option key={s.profile.id} value={s.profile.id}>
+                  {`${s.profile.first_name ?? ""} ${s.profile.last_name ?? ""}`.trim() ||
+                    s.profile.email ||
+                    "Alumno"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="w-48">
+            <label className="block text-xs font-medium text-slate-700">
+              Parentesco
+            </label>
+            <input
+              name="relationship_label"
+              type="text"
+              defaultValue="Padre / Tutor"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isLinking || linkableStudents.length === 0}
+            className="rounded-lg bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#172554] disabled:opacity-60"
+          >
+            {isLinking ? "Vinculando..." : "Guardar vínculo"}
+          </button>
+        </form>
       ) : null}
 
       <ConfirmModal
@@ -458,6 +590,24 @@ export function StudentsManager({
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [showCreateForm, setShowCreateForm] = useState(false);
+
+  const createStudentForm = useForm<{
+    first_name: string;
+    last_name: string;
+    whatsapp: string;
+    email: string;
+    teacher_notes: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      first_name: "",
+      last_name: "",
+      whatsapp: "",
+      email: "",
+      teacher_notes: "",
+    },
+  });
 
   const counts = useMemo(() => {
     let active = 0;
@@ -547,7 +697,20 @@ export function StudentsManager({
           automáticamente.
         </p>
 
-        <form action={createAction} className="mt-5 space-y-4">
+        <form
+          noValidate
+          onSubmit={createStudentForm.handleSubmit((vals) => {
+            const fd = new FormData();
+            fd.set("first_name", vals.first_name);
+            fd.set("last_name", vals.last_name);
+            fd.set("whatsapp", vals.whatsapp);
+            fd.set("email", vals.email);
+            fd.set("teacher_notes", vals.teacher_notes);
+            startTransition(() => createAction(fd));
+            createStudentForm.reset();
+          })}
+          className="mt-5 space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
@@ -558,11 +721,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-first-name"
-                name="first_name"
                 type="text"
-                required
                 placeholder="Ej. Lucas"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("first_name", {
+                  validate: (v) => validatePersonName(v, "el nombre real"),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.first_name)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.first_name?.message}
               />
             </div>
             <div>
@@ -574,11 +743,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-last-name"
-                name="last_name"
                 type="text"
-                required
                 placeholder="Ej. Gómez"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("last_name", {
+                  validate: (v) => validatePersonName(v, "el apellido"),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.last_name)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.last_name?.message}
               />
             </div>
             <div>
@@ -590,11 +765,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-whatsapp"
-                name="whatsapp"
                 type="tel"
-                required
                 placeholder="Ej. +54 9 383 4043809"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("whatsapp", {
+                  validate: (v) => validateWhatsappField(v, true),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.whatsapp)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.whatsapp?.message}
               />
             </div>
             <div>
@@ -606,10 +787,17 @@ export function StudentsManager({
               </label>
               <input
                 id="manual-email"
-                name="email"
                 type="email"
                 placeholder="alumno@gmail.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                {...createStudentForm.register("email", {
+                  validate: (v) => validateEmailOptional(v),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(createStudentForm.formState.errors.email)
+                )}`}
+              />
+              <FieldError
+                message={createStudentForm.formState.errors.email?.message}
               />
             </div>
           </div>
@@ -623,9 +811,9 @@ export function StudentsManager({
             </label>
             <textarea
               id="manual-teacher-notes"
-              name="teacher_notes"
               rows={2}
               placeholder="Ej. Secundaria 5° año · Prepara ingreso universitario"
+              {...createStudentForm.register("teacher_notes")}
               className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
             />
           </div>
@@ -716,7 +904,11 @@ export function StudentsManager({
         ) : (
           <ul className="divide-y divide-slate-100">
             {filtered.map((item) => (
-              <StudentRow key={item.profile.id} item={item} />
+              <StudentRow
+                key={item.profile.id}
+                item={item}
+                allStudents={students}
+              />
             ))}
           </ul>
         )}

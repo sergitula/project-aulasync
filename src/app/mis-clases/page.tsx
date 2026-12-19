@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireCompletedProfile } from "@/lib/auth/session";
+import { resolveEffectiveStudentContext } from "@/lib/auth/linked-students";
 import {
   formatDurationMinutes,
   formatIsoDateLong,
@@ -9,6 +10,8 @@ import {
   timeToMinutes,
 } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
+import { LinkedStudentBanner } from "@/components/linked-student-banner";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { CancelSessionButton } from "./cancel-session-button";
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
@@ -122,9 +125,22 @@ function groupBookingsIntoSessions(items: RawStudentBooking[]): GroupedSession[]
   });
 }
 
-async function MyClassesContent() {
+async function MyClassesContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ hijo?: string }>;
+}) {
   await connection();
-  const { supabase, profile } = await requireCompletedProfile();
+  const [{ supabase, profile }, searchParams] = await Promise.all([
+    requireCompletedProfile(),
+    searchParamsPromise,
+  ]);
+
+  const studentCtx = await resolveEffectiveStudentContext(
+    supabase,
+    profile,
+    searchParams?.hijo
+  );
 
   const { data } = await supabase
     .from("bookings")
@@ -147,7 +163,7 @@ async function MyClassesContent() {
       )
     `
     )
-    .eq("student_id", profile.id)
+    .eq("student_id", studentCtx.targetStudent.id)
     .order("created_at", { ascending: false });
 
   const sessions = groupBookingsIntoSessions(
@@ -168,6 +184,15 @@ async function MyClassesContent() {
         activePath="/mis-clases"
       />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
+        {studentCtx.isParentMode ? (
+          <LinkedStudentBanner
+            basePath="/mis-clases"
+            linkedStudents={studentCtx.linkedStudents}
+            activeStudentId={studentCtx.targetStudent.id}
+            activeStudentName={studentCtx.targetStudent.name}
+          />
+        ) : null}
+
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -333,17 +358,22 @@ async function MyClassesContent() {
   );
 }
 
-export default function MyClassesPage() {
+export default function MyClassesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hijo?: string }>;
+}) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-4xl px-4 py-10">
-          <div className="h-10 w-48 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-64 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="classes"
+          title="Cargando tus clases..."
+          subtitle="Buscando tus reservas y confirmaciones"
+        />
       }
     >
-      <MyClassesContent />
+      <MyClassesContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

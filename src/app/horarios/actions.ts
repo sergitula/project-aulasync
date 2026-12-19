@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireCompletedProfile } from "@/lib/auth/session";
+import { notifyTeacherOfBookingChange } from "@/lib/email/teacher-notifications";
 
 export interface BookSlotActionState {
   error?: string;
@@ -12,7 +13,7 @@ export async function bookSlotAction(
   _prev: BookSlotActionState,
   formData: FormData
 ): Promise<BookSlotActionState> {
-  const { supabase } = await requireCompletedProfile();
+  const { supabase, profile } = await requireCompletedProfile();
 
   const slotIdsRaw = String(formData.get("slot_ids") ?? "");
   const slotIds = slotIdsRaw
@@ -36,6 +37,7 @@ export async function bookSlotAction(
   const topic = String(formData.get("topic") ?? "").trim();
   const modalityRaw = String(formData.get("modality") ?? "presencial").trim();
   const modality = modalityRaw === "virtual" ? "virtual" : "presencial";
+  const targetStudentId = String(formData.get("target_student_id") ?? "").trim();
 
   if (slotIds.length === 0) {
     return { error: "Seleccioná una duración válida antes de confirmar." };
@@ -52,15 +54,52 @@ export async function bookSlotAction(
     p_group_code: groupCode || undefined,
     p_topic: topic || undefined,
     p_modality: modality,
+    p_target_student_id: targetStudentId || undefined,
   });
 
   if (error) {
     return { error: error.message };
   }
 
+  // Aviso instantáneo al docente (no bloqueante)
+  const [{ data: slotRows }, { data: subjectRows }] = await Promise.all([
+    supabase
+      .from("schedule_slots")
+      .select("slot_date, start_time, end_time")
+      .in("id", slotIds)
+      .order("start_time", { ascending: true }),
+    supabase
+      .from("subjects")
+      .select("name")
+      .in("id", Array.from(new Set(subjectIds))),
+  ]);
+
+  if (slotRows && slotRows.length > 0) {
+    const firstSlot = slotRows[0];
+    const lastSlot = slotRows[slotRows.length - 1];
+    const studentName =
+      `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() ||
+      profile.email ||
+      "Alumno";
+    const subjectName =
+      (subjectRows ?? []).map((s) => s.name).join(" / ") || "Clase particular";
+
+    await notifyTeacherOfBookingChange(supabase, {
+      eventType: "booked",
+      studentName,
+      studentEmail: profile.email,
+      subjectName,
+      slotDate: firstSlot.slot_date,
+      startTime: firstSlot.start_time,
+      endTime: lastSlot.end_time,
+      modality,
+    });
+  }
+
   revalidatePath("/horarios");
   revalidatePath("/mis-clases");
   revalidatePath("/admin/horarios");
+  revalidatePath("/admin");
   return {
     success:
       "Clase reservada correctamente. Podés consultarla o cancelarla desde Mis clases.",

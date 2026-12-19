@@ -1,0 +1,677 @@
+"use client";
+
+import { startTransition, useActionState, useState } from "react";
+import { useForm } from "react-hook-form";
+import { LuBell, LuClock, LuMail, LuSettings } from "react-icons/lu";
+import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
+import type { Database } from "@/types/database.types";
+import { formatDurationMinutes } from "@/lib/date-utils";
+import {
+  inputBorderClass,
+  validateEmailOptional,
+  validateIntegerRange,
+} from "@/lib/validations/forms";
+import {
+  clearNotificationLogsByAdmin,
+  triggerPendingConfirmationsByAdmin,
+  updateAppSettings,
+  updateReminderSettingsByAdmin,
+  type ScheduleActionState,
+} from "@/app/admin/horarios/actions";
+import {
+  triggerTeacherRemindersNowAction,
+  updateTeacherNotificationSettingsAction,
+  type ConfigActionState,
+} from "./actions";
+
+type SettingsRow = Database["public"]["Tables"]["app_settings"]["Row"];
+type NotificationLogRow =
+  Database["public"]["Tables"]["notification_logs"]["Row"];
+
+function formatMinutesWithHours(minutes: number): string {
+  const safe = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0;
+  return `${safe} min (${formatDurationMinutes(safe)})`;
+}
+
+export function ConfigAdminClient({
+  settings,
+  notificationLogs,
+  emailProvider,
+}: {
+  settings: SettingsRow;
+  notificationLogs: NotificationLogRow[];
+  emailProvider: string;
+}) {
+  const [tab, setTab] = useState<"students" | "teacher" | "general">("students");
+
+  // Notificaciones a alumnos
+  const [remSettingsState, remSettingsAction, isSavingRem] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(updateReminderSettingsByAdmin, {});
+  const [triggerRemState, triggerRemAction, isTriggeringRem] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(triggerPendingConfirmationsByAdmin, {});
+  const [remLeadMinutes, setRemLeadMinutes] = useState<number>(
+    settings.confirmation_lead_minutes
+  );
+  const [customSendMinutes, setCustomSendMinutes] = useState<number>(240);
+  const [confirmBulkReminder, setConfirmBulkReminder] = useState<
+    | { mode: "configured" }
+    | { mode: "custom"; minutes: number }
+    | null
+  >(null);
+  const [confirmClearLogs, setConfirmClearLogs] = useState(false);
+
+  // Notificaciones al docente
+  const [teacherNotifState, teacherNotifAction, isSavingTeacherNotif] =
+    useActionState<ConfigActionState, FormData>(
+      updateTeacherNotificationSettingsAction,
+      {}
+    );
+  const [teacherTriggerState, teacherTriggerAction, isTriggeringTeacher] =
+    useActionState<ConfigActionState, FormData>(
+      triggerTeacherRemindersNowAction,
+      {}
+    );
+  const [teacherLeadMinutes, setTeacherLeadMinutes] = useState<number>(
+    settings.teacher_reminder_lead_minutes
+  );
+
+  const teacherForm = useForm<{
+    teacher_notification_email: string;
+    teacher_notify_on_booking_changes: boolean;
+    teacher_reminder_enabled: boolean;
+    teacher_reminder_lead_minutes: number;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      teacher_notification_email: settings.teacher_notification_email ?? "",
+      teacher_notify_on_booking_changes:
+        settings.teacher_notify_on_booking_changes,
+      teacher_reminder_enabled: settings.teacher_reminder_enabled,
+      teacher_reminder_lead_minutes: settings.teacher_reminder_lead_minutes,
+    },
+  });
+
+  // Configuración general
+  const [settingsState, settingsAction, isSavingSettings] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(updateAppSettings, {});
+
+  const tabBtn = (
+    id: "students" | "teacher" | "general",
+    label: string,
+    Icon: typeof LuMail
+  ) => (
+    <button
+      type="button"
+      onClick={() => setTab(id)}
+      className={
+        tab === id
+          ? "inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white"
+          : "inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      }
+    >
+      <Icon className="h-4 w-4" />
+      <span>{label}</span>
+    </button>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        {tabBtn("students", "Notificaciones a alumnos", LuMail)}
+        {tabBtn("teacher", "Notificaciones al docente", LuBell)}
+        {tabBtn("general", "Configuración global", LuSettings)}
+      </div>
+
+      {/* TAB 1: NOTIFICACIONES A ALUMNOS */}
+      {tab === "students" ? (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Recordatorios de asistencia para alumnos
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Proveedor de correo activo:{" "}
+                  <strong className="text-slate-900">{emailProvider}</strong>.
+                  Los alumnos reciben 1 correo unificado por sesión con botones
+                  &quot;Confirmo asistencia&quot; y &quot;No puedo asistir&quot;.
+                </p>
+              </div>
+              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-[#6EE7B7]">
+                {settings.reminder_dispatch_mode === "manual"
+                  ? "Modo Manual"
+                  : "Modo Automático"}
+              </span>
+            </div>
+
+            <form
+              action={remSettingsAction}
+              className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3"
+            >
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Modalidad de envío
+                </label>
+                <select
+                  name="reminder_dispatch_mode"
+                  defaultValue={settings.reminder_dispatch_mode}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="automatic">Automático (cron programado)</option>
+                  <option value="manual">Manual (solo a pedido)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Antelación (en minutos)
+                </label>
+                <input
+                  name="confirmation_lead_minutes"
+                  type="number"
+                  min={15}
+                  max={2880}
+                  value={remLeadMinutes}
+                  onChange={(e) => setRemLeadMinutes(Number(e.target.value))}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                />
+                <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                  Equivale a: {formatMinutesWithHours(remLeadMinutes)} antes del
+                  turno
+                </p>
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={isSavingRem}
+                  className="w-full rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+                >
+                  {isSavingRem ? "Guardando..." : "Guardar preferencias"}
+                </button>
+              </div>
+            </form>
+
+            {remSettingsState.error ? (
+              <p className="mt-3 text-sm text-red-700">
+                {remSettingsState.error}
+              </p>
+            ) : null}
+            {remSettingsState.success ? (
+              <p className="mt-3 text-sm text-[#0F766E]">
+                {remSettingsState.success}
+              </p>
+            ) : null}
+
+            {/* Envíos manuales con confirmación */}
+            <div className="mt-6 space-y-3 rounded-xl border border-slate-200 p-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Envío manual de recordatorios
+              </h3>
+              <div className="flex flex-wrap items-end gap-3">
+                <button
+                  type="button"
+                  disabled={isTriggeringRem}
+                  onClick={() => setConfirmBulkReminder({ mode: "configured" })}
+                  className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
+                >
+                  Enviar dentro de la ventana configurada (
+                  {formatMinutesWithHours(settings.confirmation_lead_minutes)})
+                </button>
+
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600">
+                      O elegir rango personalizado (min)
+                    </label>
+                    <input
+                      type="number"
+                      min={15}
+                      max={4320}
+                      value={customSendMinutes}
+                      onChange={(e) =>
+                        setCustomSendMinutes(Number(e.target.value))
+                      }
+                      className="mt-1 w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isTriggeringRem}
+                    onClick={() =>
+                      setConfirmBulkReminder({
+                        mode: "custom",
+                        minutes: customSendMinutes,
+                      })
+                    }
+                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    Enviar próx. {formatMinutesWithHours(customSendMinutes)}
+                  </button>
+                </div>
+              </div>
+
+              {triggerRemState.error ? (
+                <p className="text-xs text-red-700">{triggerRemState.error}</p>
+              ) : null}
+              {triggerRemState.success ? (
+                <p className="text-xs text-[#0F766E]">
+                  {triggerRemState.success}
+                </p>
+              ) : null}
+            </div>
+
+            {/* Guía breve para automatización en Vercel Hobby */}
+            <div className="mt-5 rounded-xl border border-blue-200/70 bg-blue-50/50 p-4 text-xs leading-relaxed text-slate-700">
+              <p className="flex items-center gap-1.5 font-semibold text-slate-900">
+                <LuClock className="h-3.5 w-3.5" />
+                Automatización cada 10 minutos en Vercel (Plan Hobby gratuito)
+              </p>
+              <p className="mt-1">
+                Para ejecutar automáticamente tanto los recordatorios a alumnos
+                como los recordatorios previos al docente sin pagar Vercel Pro,
+                configurá un job gratuito cada 10 minutos en{" "}
+                <strong>cron-job.org</strong> apuntando a{" "}
+                <code>/api/cron/send-confirmations</code> con el header{" "}
+                <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code>.
+              </p>
+            </div>
+          </section>
+
+          {/* Historial de correos */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Historial reciente de correos ({notificationLogs.length})
+              </h2>
+              {notificationLogs.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearLogs(true)}
+                  className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                >
+                  Limpiar historial
+                </button>
+              ) : null}
+            </div>
+
+            {notificationLogs.length === 0 ? (
+              <p className="mt-4 text-sm text-slate-500">
+                Todavía no hay correos registrados en el historial.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y divide-slate-100 text-xs">
+                {notificationLogs.map((log) => (
+                  <li
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">
+                        {log.subject}
+                      </p>
+                      <p className="text-slate-500">
+                        Para: {log.recipient_email} ·{" "}
+                        {new Date(log.created_at).toLocaleString("es-AR")}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                        log.status === "sent"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-[#6EE7B7]"
+                          : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {log.status === "sent" ? "Enviado" : log.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {/* TAB 2: NOTIFICACIONES AL DOCENTE */}
+      {tab === "teacher" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Avisos y recordatorios para el docente
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Recibí alertas inmediatas cuando un alumno reserve o cancele un
+            turno (con marca <strong>[URGENTE - HOY]</strong> si afecta el mismo
+            día o las próximas 12 horas) y un recordatorio previo configurable
+            antes de cada clase.
+          </p>
+
+          <form
+            noValidate
+            onSubmit={teacherForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("teacher_notification_email", vals.teacher_notification_email);
+              if (vals.teacher_notify_on_booking_changes) {
+                fd.set("teacher_notify_on_booking_changes", "on");
+              }
+              if (vals.teacher_reminder_enabled) {
+                fd.set("teacher_reminder_enabled", "on");
+              }
+              fd.set(
+                "teacher_reminder_lead_minutes",
+                String(vals.teacher_reminder_lead_minutes)
+              );
+              startTransition(() => teacherNotifAction(fd));
+            })}
+            className="mt-5 space-y-5"
+          >
+            <div className="max-w-md">
+              <label className="block text-xs font-medium text-slate-700">
+                Correo destino del docente
+              </label>
+              <input
+                type="email"
+                placeholder="Ej. franck3914@gmail.com"
+                {...teacherForm.register("teacher_notification_email", {
+                  validate: (v) => validateEmailOptional(v),
+                })}
+                className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                  Boolean(teacherForm.formState.errors.teacher_notification_email)
+                )}`}
+              />
+              <FieldError
+                message={
+                  teacherForm.formState.errors.teacher_notification_email?.message
+                }
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Todos los avisos docentes se enviarán exclusivamente a esta
+                casilla.
+              </p>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-800">
+                <input
+                  type="checkbox"
+                  {...teacherForm.register("teacher_notify_on_booking_changes")}
+                  className="mt-0.5 rounded border-slate-300"
+                />
+                <span>
+                  <strong className="block font-semibold">
+                    Aviso instantáneo ante reservas o cancelaciones
+                  </strong>
+                  <span className="text-xs text-slate-600">
+                    Envía un correo inmediato cada vez que un alumno reserva,
+                    cancela desde Mis clases o rechaza desde el enlace de
+                    confirmación (confirmado o no).
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 border-t border-slate-200 pt-3 text-sm text-slate-800">
+                <input
+                  type="checkbox"
+                  {...teacherForm.register("teacher_reminder_enabled")}
+                  className="mt-0.5 rounded border-slate-300"
+                />
+                <span>
+                  <strong className="block font-semibold">
+                    Recordatorio previo antes de iniciar cada clase
+                  </strong>
+                  <span className="text-xs text-slate-600">
+                    Te avisa por correo antes del inicio de cada clase con el
+                    alumno, materia, modalidad y estado de confirmación.
+                  </span>
+                </span>
+              </label>
+
+              <div className="pl-6">
+                <label className="block text-xs font-medium text-slate-700">
+                  Antelación del recordatorio docente (en minutos)
+                </label>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <input
+                    type="number"
+                    {...teacherForm.register("teacher_reminder_lead_minutes", {
+                      valueAsNumber: true,
+                      onChange: (e) =>
+                        setTeacherLeadMinutes(Number(e.target.value)),
+                      validate: (v) =>
+                        validateIntegerRange(v, 5, 1440, "La antelación"),
+                    })}
+                    className={`w-28 rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-900 ${inputBorderClass(
+                      Boolean(
+                        teacherForm.formState.errors
+                          .teacher_reminder_lead_minutes
+                      )
+                    )}`}
+                  />
+                  {[15, 30, 60, 120].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setTeacherLeadMinutes(m);
+                        teacherForm.setValue("teacher_reminder_lead_minutes", m, {
+                          shouldValidate: true,
+                        });
+                      }}
+                      className={
+                        teacherLeadMinutes === m
+                          ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-semibold text-white"
+                          : "rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                      }
+                    >
+                      {formatDurationMinutes(m)}
+                    </button>
+                  ))}
+                </div>
+                <FieldError
+                  message={
+                    teacherForm.formState.errors.teacher_reminder_lead_minutes
+                      ?.message
+                  }
+                />
+                <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                  Equivale a: {formatMinutesWithHours(teacherLeadMinutes)} antes
+                  de empezar la clase.
+                </p>
+              </div>
+            </div>
+
+            {teacherNotifState.error ? (
+              <p className="text-sm text-red-700">{teacherNotifState.error}</p>
+            ) : null}
+            {teacherNotifState.success ? (
+              <p className="text-sm text-[#0F766E]">
+                {teacherNotifState.success}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={isSavingTeacherNotif}
+                className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+              >
+                {isSavingTeacherNotif
+                  ? "Guardando..."
+                  : "Guardar notificaciones del docente"}
+              </button>
+            </div>
+          </form>
+
+          <form
+            action={teacherTriggerAction}
+            className="mt-5 border-t border-slate-200 pt-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-600">
+                ¿Querés probar el envío de recordatorios docentes para tus
+                clases inminentes ahora?
+              </p>
+              <button
+                type="submit"
+                disabled={isTriggeringTeacher}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {isTriggeringTeacher
+                  ? "Verificando..."
+                  : "Enviar recordatorios al docente ahora"}
+              </button>
+            </div>
+            {teacherTriggerState.error ? (
+              <p className="mt-2 text-xs text-red-700">
+                {teacherTriggerState.error}
+              </p>
+            ) : null}
+            {teacherTriggerState.success ? (
+              <p className="mt-2 text-xs text-[#0F766E]">
+                {teacherTriggerState.success}
+              </p>
+            ) : null}
+          </form>
+        </section>
+      ) : null}
+
+      {/* TAB 3: CONFIGURACIÓN GLOBAL */}
+      {tab === "general" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Configuración global de cupos y preferencias
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Define la modalidad por defecto para todas las franjas que no tengan
+            una configuración individual.
+          </p>
+
+          <form action={settingsAction} className="mt-5 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Modalidad global
+                </label>
+                <select
+                  name="default_capacity_mode"
+                  defaultValue={settings.default_capacity_mode}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="strict">Estricta (1 alumno / mismo grupo)</option>
+                  <option value="mixed">Mixta configurable</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Cupo mixto por defecto
+                </label>
+                <input
+                  name="default_mixed_capacity"
+                  type="number"
+                  min={2}
+                  max={15}
+                  defaultValue={settings.default_mixed_capacity}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Antelación recordatorio alumno (min)
+                </label>
+                <input
+                  name="confirmation_lead_minutes"
+                  type="number"
+                  min={15}
+                  max={2880}
+                  defaultValue={settings.confirmation_lead_minutes}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Moneda
+                </label>
+                <input
+                  name="currency"
+                  type="text"
+                  defaultValue={settings.currency}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            <input
+              type="hidden"
+              name="timezone"
+              value={settings.timezone}
+            />
+
+            {settingsState.error ? (
+              <p className="text-sm text-red-700">{settingsState.error}</p>
+            ) : null}
+            {settingsState.success ? (
+              <p className="text-sm text-[#0F766E]">{settingsState.success}</p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={isSavingSettings}
+              className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+            >
+              {isSavingSettings ? "Guardando..." : "Guardar configuración"}
+            </button>
+          </form>
+        </section>
+      ) : null}
+
+      <ConfirmModal
+        open={confirmClearLogs}
+        title="¿Limpiar historial de correos?"
+        description="Se eliminarán los registros visuales del historial de notificaciones enviadas."
+        confirmLabel="Sí, limpiar historial"
+        variant="danger"
+        onCancel={() => setConfirmClearLogs(false)}
+        formAction={async () => {
+          await clearNotificationLogsByAdmin();
+          setConfirmClearLogs(false);
+        }}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmBulkReminder)}
+        title="¿Enviar correos de recordatorio ahora?"
+        description={
+          confirmBulkReminder?.mode === "custom"
+            ? `Se enviarán correos reales de confirmación a todos los alumnos con clases en los próximos ${formatMinutesWithHours(
+                confirmBulkReminder.minutes
+              )} que aún no hayan sido notificados.`
+            : `Se enviarán correos reales de confirmación a los alumnos con clases dentro de la ventana configurada (${formatMinutesWithHours(
+                settings.confirmation_lead_minutes
+              )}).`
+        }
+        confirmLabel="Sí, enviar correos"
+        variant="primary"
+        isPending={isTriggeringRem}
+        onCancel={() => setConfirmBulkReminder(null)}
+        formAction={(fd) => {
+          setConfirmBulkReminder(null);
+          triggerRemAction(fd);
+        }}
+      >
+        {confirmBulkReminder?.mode === "custom" ? (
+          <input
+            type="hidden"
+            name="override_lead_minutes"
+            value={confirmBulkReminder.minutes}
+          />
+        ) : null}
+      </ConfirmModal>
+    </div>
+  );
+}

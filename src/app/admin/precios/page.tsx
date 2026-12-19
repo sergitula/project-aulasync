@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { PricingManager } from "./pricing-manager";
 
 async function AdminPricingContent() {
@@ -52,10 +53,11 @@ export default function AdminPricingPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-64 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-80 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="pricing"
+          title="Cargando tarifas y promociones..."
+          subtitle="Obteniendo precios vigentes"
+        />
       }
     >
       <AdminPricingContent />

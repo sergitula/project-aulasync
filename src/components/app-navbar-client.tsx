@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  LuArrowLeftRight,
   LuBookOpen,
   LuCalendarDays,
   LuChevronDown,
@@ -13,6 +14,7 @@ import {
   LuLogOut,
   LuMenu,
   LuMoon,
+  LuSettings,
   LuSun,
   LuTag,
   LuUser,
@@ -20,7 +22,7 @@ import {
   LuWallet,
   LuX,
 } from "react-icons/lu";
-import { signOut } from "@/app/auth/actions";
+import { signOut, toggleAdminViewModeAction } from "@/app/auth/actions";
 
 const THEME_KEY = "aulasync.theme";
 const THEME_EVENT = "aulasync:theme-change";
@@ -55,6 +57,8 @@ export interface AppNavbarClientProps {
   displayName: string | null;
   email: string | null;
   avatarUrl: string | null;
+  canSwitchView?: boolean;
+  viewingAsStudent?: boolean;
 }
 
 const ADMIN_ITEMS = [
@@ -65,6 +69,7 @@ const ADMIN_ITEMS = [
   { href: "/admin/alumnos", label: "Alumnos", icon: LuUsers },
   { href: "/admin/materias", label: "Materias", icon: LuBookOpen },
   { href: "/admin/reportes", label: "Reportes Excel", icon: LuFileSpreadsheet },
+  { href: "/admin/configuracion", label: "Configuración", icon: LuSettings },
 ];
 
 function getInitials(name: string | null, email: string | null): string {
@@ -83,6 +88,8 @@ export function AppNavbarClient({
   displayName,
   email,
   avatarUrl,
+  canSwitchView = false,
+  viewingAsStudent = false,
 }: AppNavbarClientProps) {
   const theme = useSyncExternalStore(
     subscribeTheme,
@@ -189,7 +196,7 @@ export function AppNavbarClient({
               <span>Precios</span>
             </Link>
 
-            {role !== "guest" && profileCompleted ? (
+            {role === "student" && profileCompleted ? (
               <>
                 <Link
                   href="/mis-clases"
@@ -324,11 +331,36 @@ export function AppNavbarClient({
                       </p>
                     ) : null}
                     <span className="mt-1.5 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-[#6EE7B7]">
-                      {role === "admin" ? "Administrador (Docente)" : "Alumno"}
+                      {viewingAsStudent
+                        ? "Vista Alumno (Admin)"
+                        : role === "admin"
+                          ? "Administrador (Docente)"
+                          : "Alumno"}
                     </span>
                   </div>
 
                   <div className="mt-1.5 space-y-1">
+                    {canSwitchView && profileCompleted ? (
+                      <form action={toggleAdminViewModeAction}>
+                        <input
+                          type="hidden"
+                          name="mode"
+                          value={viewingAsStudent ? "admin" : "student"}
+                        />
+                        <button
+                          type="submit"
+                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-[#6EE7B7] dark:hover:bg-emerald-500/10"
+                        >
+                          <LuArrowLeftRight className="h-4 w-4" />
+                          <span>
+                            {viewingAsStudent
+                              ? "Volver a vista Docente"
+                              : "Cambiar a vista Alumno"}
+                          </span>
+                        </button>
+                      </form>
+                    ) : null}
+
                     <Link
                       href={profileCompleted ? "/perfil" : "/onboarding"}
                       prefetch={false}
@@ -423,7 +455,7 @@ export function AppNavbarClient({
               <LuTag className="h-4 w-4" />
               <span>Precios</span>
             </Link>
-            {role !== "guest" && profileCompleted ? (
+            {role === "student" && profileCompleted ? (
               <>
                 <Link
                   href="/mis-clases"

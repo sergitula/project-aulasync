@@ -1,12 +1,20 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { FieldError } from "@/components/field-error";
 import { formatCurrency } from "@/lib/format-currency";
+import {
+  inputBorderClass,
+  validatePositiveAmount,
+  validateShortText,
+} from "@/lib/validations/forms";
 import {
   clearEarningsResetByAdmin,
   deleteLedgerEntryByAdmin,
+  recordManualChargeByAdmin,
   recordPaymentByAdmin,
   resetEarningsPeriodByAdmin,
   type LedgerActionState,
@@ -64,6 +72,10 @@ export function LedgerAdminClient({
     LedgerActionState,
     FormData
   >(recordPaymentByAdmin, {});
+  const [chargeState, chargeAction, isCharging] = useActionState<
+    LedgerActionState,
+    FormData
+  >(recordManualChargeByAdmin, {});
   const [voidState, voidAction, isVoiding] = useActionState<
     LedgerActionState,
     FormData
@@ -71,7 +83,45 @@ export function LedgerAdminClient({
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null);
-  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [openLedgerPanel, setOpenLedgerPanel] = useState<
+    "none" | "payment" | "charge"
+  >("none");
+
+  const paymentForm = useForm<{
+    student_id: string;
+    payment_kind: string;
+    amount: string;
+    occurred_date: string;
+    payment_method: string;
+    note: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      student_id: "",
+      payment_kind: "normal",
+      amount: "",
+      occurred_date: todayIso,
+      payment_method: "transferencia",
+      note: "",
+    },
+  });
+
+  const chargeForm = useForm<{
+    student_id: string;
+    amount: string;
+    occurred_date: string;
+    note: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      student_id: "",
+      amount: "",
+      occurred_date: todayIso,
+      note: "",
+    },
+  });
 
   const studentMap = useMemo(() => {
     const map = new Map<string, LedgerStudentItem>();
@@ -193,130 +243,331 @@ export function LedgerAdminClient({
         </div>
       </section>
 
-      {/* Botón desplegable para Registrar pago o abono */}
+      {/* Botones desplegables para Pagos y Deudas previas */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          onClick={() => setShowPaymentForm((v) => !v)}
+          onClick={() =>
+            setOpenLedgerPanel((v) => (v === "payment" ? "none" : "payment"))
+          }
           className={
-            showPaymentForm
+            openLedgerPanel === "payment"
               ? "inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
               : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
           }
         >
           <LuPlus className="h-4 w-4" />
-          <span>Registrar pago o abono flexible</span>
+          <span>Registrar pago o pago adelantado</span>
           <LuChevronDown
             className={`h-3.5 w-3.5 transition-transform ${
-              showPaymentForm ? "rotate-180" : ""
+              openLedgerPanel === "payment" ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setOpenLedgerPanel((v) => (v === "charge" ? "none" : "charge"))
+          }
+          className={
+            openLedgerPanel === "charge"
+              ? "inline-flex items-center gap-2 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
+              : "inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+          }
+        >
+          <LuPlus className="h-4 w-4" />
+          <span>Registrar deuda previa / cargo manual</span>
+          <LuChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              openLedgerPanel === "charge" ? "rotate-180" : ""
             }`}
           />
         </button>
       </div>
 
-      {/* Formulario de pago flexible (colapsable) */}
-      {showPaymentForm ? (
+      {/* Formulario de pago flexible / adelantado (colapsable) */}
+      {openLedgerPanel === "payment" ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
           <h2 className="text-base font-semibold text-slate-900">
-            Registrar pago o abono flexible
+            Registrar pago o pago adelantado
           </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Admite señas, pagos parciales, totales o pagos adelantados (generando
-          saldo a favor automáticamente).
-        </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Admite señas, pagos parciales, totales o{" "}
+            <strong>pagos adelantados</strong>: si el alumno entrega dinero por
+            adelantado, queda como <strong>Saldo a favor</strong> y se descuenta
+            automáticamente a medida que marcás sus clases como dictadas.
+          </p>
 
-        <form action={formAction} className="mt-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Alumno
-              </label>
-              <select
-                name="student_id"
-                required
-                defaultValue={
-                  selectedStudentId !== "all" ? selectedStudentId : ""
-                }
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-              >
-                <option value="">Seleccionar alumno...</option>
-                {students.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {studentDisplayName(st)}
-                    {st.role === "admin" ? " (Admin)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Fecha del pago
-              </label>
-              <input
-                name="occurred_date"
-                type="date"
-                required
-                defaultValue={todayIso}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Medio de pago
-              </label>
-              <select
-                name="payment_method"
-                defaultValue="transferencia"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-              >
-                <option value="transferencia">Transferencia</option>
-                <option value="efectivo">Efectivo</option>
-                <option value="ambos">Transferencia y Efectivo</option>
-                <option value="otro">Otro</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Monto ({currency})
-              </label>
-              <input
-                name="amount"
-                type="number"
-                step="0.01"
-                min={0.01}
-                required
-                placeholder="Ej. 15000"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                Nota aclaratoria (opcional)
-              </label>
-              <input
-                name="note"
-                type="text"
-                placeholder="Ej. Seña, mitad hoy"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              />
-            </div>
-          </div>
-
-          {state.error ? (
-            <p className="text-sm text-red-700">{state.error}</p>
-          ) : null}
-          {state.success ? (
-            <p className="text-sm text-[#0F766E]">{state.success}</p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="rounded-lg bg-[#0F766E] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
+          <form
+            noValidate
+            onSubmit={paymentForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("student_id", vals.student_id);
+              fd.set("payment_kind", vals.payment_kind);
+              fd.set("amount", vals.amount);
+              fd.set("occurred_date", vals.occurred_date);
+              fd.set("payment_method", vals.payment_method);
+              fd.set("note", vals.note);
+              startTransition(() => formAction(fd));
+              paymentForm.reset({
+                student_id: vals.student_id,
+                payment_kind: "normal",
+                amount: "",
+                occurred_date: todayIso,
+                payment_method: vals.payment_method,
+                note: "",
+              });
+            })}
+            className="mt-5 space-y-4"
           >
-            {isPending ? "Registrando..." : "Registrar pago"}
-          </button>
-        </form>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Alumno
+                </label>
+                <select
+                  {...paymentForm.register("student_id", {
+                    required: "Seleccioná un alumno.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(paymentForm.formState.errors.student_id)
+                  )}`}
+                >
+                  <option value="">Seleccionar alumno...</option>
+                  {students.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {studentDisplayName(st)}
+                      {st.role === "admin" ? " (Admin)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <FieldError
+                  message={paymentForm.formState.errors.student_id?.message}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Tipo de pago
+                </label>
+                <select
+                  {...paymentForm.register("payment_kind")}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="normal">Pago normal / abono</option>
+                  <option value="advance">
+                    Pago adelantado / Seña (genera saldo a favor)
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Monto ({currency})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="Ej. 100000"
+                  {...paymentForm.register("amount", {
+                    validate: (v) => validatePositiveAmount(v, "El monto"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(paymentForm.formState.errors.amount)
+                  )}`}
+                />
+                <FieldError
+                  message={paymentForm.formState.errors.amount?.message}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Fecha del pago
+                </label>
+                <input
+                  type="date"
+                  {...paymentForm.register("occurred_date", {
+                    required: "Indicá la fecha del pago.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(paymentForm.formState.errors.occurred_date)
+                  )}`}
+                />
+                <FieldError
+                  message={paymentForm.formState.errors.occurred_date?.message}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Medio de pago
+                </label>
+                <select
+                  {...paymentForm.register("payment_method")}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="transferencia">Transferencia</option>
+                  <option value="efectivo">Efectivo</option>
+                  <option value="ambos">Transferencia y Efectivo</option>
+                  <option value="otro">Otro</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Nota aclaratoria (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. Pack 10 hs adelantado"
+                  {...paymentForm.register("note")}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            {state.error ? (
+              <p className="text-sm text-red-700">{state.error}</p>
+            ) : null}
+            {state.success ? (
+              <p className="text-sm text-[#0F766E]">{state.success}</p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={isPending}
+              className="rounded-lg bg-[#0F766E] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0D5F59] disabled:opacity-60"
+            >
+              {isPending ? "Registrando..." : "Registrar pago"}
+            </button>
+          </form>
+        </section>
+      ) : null}
+
+      {/* Formulario de deuda previa / cargo manual (colapsable) */}
+      {openLedgerPanel === "charge" ? (
+        <section className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Registrar deuda previa o cargo manual
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Usalo para cargar saldos pendientes que el alumno ya debía antes de
+            registrarse en AulaSync (ej. clases adeudadas de meses anteriores).
+          </p>
+
+          <form
+            noValidate
+            onSubmit={chargeForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("student_id", vals.student_id);
+              fd.set("amount", vals.amount);
+              fd.set("occurred_date", vals.occurred_date);
+              fd.set("note", vals.note);
+              startTransition(() => chargeAction(fd));
+              chargeForm.reset({
+                student_id: vals.student_id,
+                amount: "",
+                occurred_date: todayIso,
+                note: "",
+              });
+            })}
+            className="mt-5 space-y-4"
+          >
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Alumno
+                </label>
+                <select
+                  {...chargeForm.register("student_id", {
+                    required: "Seleccioná un alumno.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.student_id)
+                  )}`}
+                >
+                  <option value="">Seleccionar alumno...</option>
+                  {students.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {studentDisplayName(st)}
+                      {st.role === "admin" ? " (Admin)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <FieldError
+                  message={chargeForm.formState.errors.student_id?.message}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Monto adeudado ({currency})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="Ej. 80000"
+                  {...chargeForm.register("amount", {
+                    validate: (v) =>
+                      validatePositiveAmount(v, "El monto adeudado"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.amount)
+                  )}`}
+                />
+                <FieldError
+                  message={chargeForm.formState.errors.amount?.message}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Fecha de referencia
+                </label>
+                <input
+                  type="date"
+                  {...chargeForm.register("occurred_date", {
+                    required: "Indicá una fecha.",
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.occurred_date)
+                  )}`}
+                />
+                <FieldError
+                  message={chargeForm.formState.errors.occurred_date?.message}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Motivo / detalle
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. Clases pendientes previas a AulaSync"
+                  {...chargeForm.register("note", {
+                    validate: (v) =>
+                      validateShortText(v, 3, 200, "El motivo"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(chargeForm.formState.errors.note)
+                  )}`}
+                />
+                <FieldError
+                  message={chargeForm.formState.errors.note?.message}
+                />
+              </div>
+            </div>
+
+            {chargeState.error ? (
+              <p className="text-sm text-red-700">{chargeState.error}</p>
+            ) : null}
+            {chargeState.success ? (
+              <p className="text-sm text-[#0F766E]">{chargeState.success}</p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={isCharging}
+              className="rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-60"
+            >
+              {isCharging ? "Registrando..." : "Registrar deuda previa"}
+            </button>
+          </form>
         </section>
       ) : null}
 

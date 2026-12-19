@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import {
-  LuArrowRight,
   LuBookOpen,
   LuCalendarDays,
   LuCircleCheck,
   LuClock,
   LuFileSpreadsheet,
+  LuSettings,
   LuTag,
   LuTrendingUp,
   LuTriangleAlert,
@@ -17,7 +17,6 @@ import {
 import { requireAdmin } from "@/lib/auth/session";
 import {
   addDaysIso,
-  formatDurationMinutes,
   formatIsoDateLong,
   formatTimeShort,
   getNowTimeShortInTimeZone,
@@ -26,12 +25,15 @@ import {
 } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
+import { UpcomingSessionsPanel } from "./upcoming-sessions-panel";
 
 interface ActiveBookingRow {
   id: string;
   session_group_id: string;
   status: string;
   modality: string | null;
+  confirmation_sent_at: string | null;
   slot: {
     slot_date: string;
     start_time: string;
@@ -42,6 +44,7 @@ interface ActiveBookingRow {
     id: string;
     first_name: string | null;
     last_name: string | null;
+    email: string | null;
   } | null;
   subject: {
     name: string;
@@ -64,6 +67,8 @@ interface GroupedSessionSummary {
   endTime: string;
   totalMinutes: number;
   status: "booked" | "confirmed";
+  confirmationSentAt: string | null;
+  hasStudentEmail: boolean;
   modality: "presencial" | "virtual";
   studentName: string;
   subjectLabel: string;
@@ -135,6 +140,7 @@ async function AdminDashboardContent() {
         session_group_id,
         status,
         modality,
+        confirmation_sent_at,
         slot:schedule_slots!bookings_slot_id_fkey (
           slot_date,
           start_time,
@@ -144,7 +150,8 @@ async function AdminDashboardContent() {
         student:profiles!bookings_student_id_fkey (
           id,
           first_name,
-          last_name
+          last_name,
+          email
         ),
         subject:subjects!bookings_subject_id_fkey (
           name
@@ -206,6 +213,8 @@ async function AdminDashboardContent() {
       endTimes: string[];
       totalMinutes: number;
       confirmed: boolean;
+      confirmationSentAt: string | null;
+      hasStudentEmail: boolean;
       modality: "presencial" | "virtual";
       studentName: string;
       subjects: Set<string>;
@@ -232,6 +241,8 @@ async function AdminDashboardContent() {
         endTimes: [bk.slot.end_time],
         totalMinutes: mins,
         confirmed: bk.status === "confirmed",
+        confirmationSentAt: bk.confirmation_sent_at,
+        hasStudentEmail: Boolean(bk.student?.email),
         modality: bk.modality === "virtual" ? "virtual" : "presencial",
         studentName: studentFullName,
         subjects: new Set(bk.subject?.name ? [bk.subject.name] : []),
@@ -241,6 +252,9 @@ async function AdminDashboardContent() {
       existing.endTimes.push(bk.slot.end_time);
       existing.totalMinutes += mins;
       if (bk.status === "confirmed") existing.confirmed = true;
+      if (bk.confirmation_sent_at && !existing.confirmationSentAt) {
+        existing.confirmationSentAt = bk.confirmation_sent_at;
+      }
       if (bk.subject?.name) existing.subjects.add(bk.subject.name);
     }
   }
@@ -264,6 +278,8 @@ async function AdminDashboardContent() {
         endTime,
         totalMinutes: item.totalMinutes,
         status: item.confirmed ? ("confirmed" as const) : ("booked" as const),
+        confirmationSentAt: item.confirmationSentAt,
+        hasStudentEmail: item.hasStudentEmail,
         modality: item.modality,
         studentName: item.studentName,
         subjectLabel:
@@ -285,7 +301,7 @@ async function AdminDashboardContent() {
   const weekSessionsCount = upcomingSessions.filter(
     (s) => s.slotDate <= weekIso
   ).length;
-  const nextFiveSessions = upcomingSessions.slice(0, 5);
+  const upcomingPanelSessions = upcomingSessions.slice(0, 15);
 
   // 4. Clases dictadas este mes
   const rawTaught = (taughtMonthRes.data ?? []) as unknown as TaughtBookingRow[];
@@ -378,6 +394,12 @@ async function AdminDashboardContent() {
       icon: LuFileSpreadsheet,
       title: "Reportes Excel (.xlsx)",
       desc: "Planilla integral con fórmulas y reportes de clases o pagos.",
+    },
+    {
+      href: "/admin/configuracion",
+      icon: LuSettings,
+      title: "Configuración y notificaciones",
+      desc: "Correos a alumnos, avisos y recordatorios al docente y cupo global.",
     },
   ];
 
@@ -527,98 +549,25 @@ async function AdminDashboardContent() {
 
         {/* Pendientes de atención + Próximas clases */}
         <section className="mt-6 grid gap-4 lg:grid-cols-12">
-          {/* Próximas clases */}
-          <div
-            className={`rounded-2xl border border-slate-200 bg-white p-5 ${
-              hasAlerts ? "lg:col-span-7" : "lg:col-span-12"
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Próximas clases
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tus siguientes sesiones activas ordenadas por horario.
-                </p>
-              </div>
-              <Link
-                href="/admin/horarios"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-[#6EE7B7]"
-              >
-                Ver agenda completa
-                <LuArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {nextFiveSessions.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
-                No hay próximas clases reservadas por el momento.
-              </p>
-            ) : (
-              <ul className="mt-4 divide-y divide-slate-100">
-                {nextFiveSessions.map((session) => (
-                  <li
-                    key={session.sessionGroupId}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
-                        {session.studentName}{" "}
-                        <span className="font-normal text-slate-500">
-                          · {session.subjectLabel}
-                        </span>
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                        <span className="capitalize">
-                          {session.slotDate === todayIso
-                            ? "Hoy"
-                            : formatIsoDateLong(session.slotDate)}
-                        </span>
-                        <span>·</span>
-                        <span className="font-mono font-medium text-slate-700">
-                          {formatTimeShort(session.startTime)}–
-                          {formatTimeShort(session.endTime)}
-                        </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
-                          {formatDurationMinutes(session.totalMinutes)}
-                        </span>
-                        <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                          {session.modality === "virtual"
-                            ? "Virtual"
-                            : "Presencial"}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        session.status === "confirmed"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-[#6EE7B7]"
-                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                      }`}
-                    >
-                      {session.status === "confirmed"
-                        ? "Confirmado ✓"
-                        : "Sin confirmar"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <UpcomingSessionsPanel
+            sessions={upcomingPanelSessions}
+            todayIso={todayIso}
+            nowTimeShort={nowTimeShort}
+            hasAlerts={hasAlerts}
+          />
 
           {/* Pendientes de atención */}
           {hasAlerts ? (
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5">
               <div className="flex items-center gap-2">
-                <LuTriangleAlert className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
+                <LuTriangleAlert className="h-4.5 w-4.5 text-red-600 dark:text-red-400" />
                 <h2 className="text-base font-semibold text-slate-900">
                   Pendientes de atención
                 </h2>
               </div>
 
               {pendingApprovalCount > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-amber-200/70 border-l-amber-500 bg-amber-50/35 px-3.5 py-3 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/15 dark:text-amber-200">
                   <p>
                     <strong>{pendingApprovalCount} alumno(s)</strong> esperando
                     tu alta docente para reservar turnos online.
@@ -633,7 +582,7 @@ async function AdminDashboardContent() {
               ) : null}
 
               {pastUnclosedSessions.length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-3 text-xs text-red-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-red-200/70 border-l-red-500 bg-red-50/40 px-3.5 py-3 text-xs text-red-900 dark:border-red-500/35 dark:bg-red-950/20 dark:text-red-200">
                   <p>
                     <strong>{pastUnclosedSessions.length} clase(s)</strong> ya
                     pasaron y todavía no fueron marcadas como{" "}
@@ -682,15 +631,15 @@ async function AdminDashboardContent() {
           ) : null}
         </section>
 
-        {/* Accesos rápidos */}
-        <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Accesos rápidos (filas finales centradas automáticamente) */}
+        <section className="mt-6 flex flex-wrap justify-center gap-3">
           {cards.map((card) => {
             const Icon = card.icon;
             return (
               <Link
                 key={card.href}
                 href={card.href}
-                className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/50"
+                className="group flex w-full items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/50 sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]"
               >
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-[#6EE7B7]">
                   <Icon className="h-4.5 w-4.5" />
@@ -714,17 +663,11 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-6xl px-4 py-10">
-          <div className="h-10 w-56 rounded-lg bg-slate-100" />
-          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-            <div className="h-24 rounded-2xl bg-slate-100" />
-          </div>
-        </div>
+        <PageLoadingState
+          icon="dashboard"
+          title="Cargando resumen docente..."
+          subtitle="Actualizando métricas y próximas clases"
+        />
       }
     >
       <AdminDashboardContent />

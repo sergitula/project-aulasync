@@ -2,8 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireCompletedProfile } from "@/lib/auth/session";
+import { resolveEffectiveStudentContext } from "@/lib/auth/linked-students";
 import { formatCurrency } from "@/lib/format-currency";
 import { AppNavbar } from "@/components/app-navbar";
+import { LinkedStudentBanner } from "@/components/linked-student-banner";
+import { PageLoadingState } from "@/components/page-loading-state";
 
 function formatDateTimeShort(isoTimestamp: string, timeZone: string): string {
   return new Intl.DateTimeFormat("es-AR", {
@@ -16,9 +19,22 @@ function formatDateTimeShort(isoTimestamp: string, timeZone: string): string {
   }).format(new Date(isoTimestamp));
 }
 
-async function StudentLedgerContent() {
+async function StudentLedgerContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ hijo?: string }>;
+}) {
   await connection();
-  const { supabase, profile } = await requireCompletedProfile();
+  const [{ supabase, profile }, searchParams] = await Promise.all([
+    requireCompletedProfile(),
+    searchParamsPromise,
+  ]);
+
+  const studentCtx = await resolveEffectiveStudentContext(
+    supabase,
+    profile,
+    searchParams?.hijo
+  );
 
   const [settingsRes, entriesRes] = await Promise.all([
     supabase
@@ -29,7 +45,7 @@ async function StudentLedgerContent() {
     supabase
       .from("ledger_entries")
       .select("id, entry_type, amount, occurred_at, note")
-      .eq("student_id", profile.id)
+      .eq("student_id", studentCtx.targetStudent.id)
       .order("occurred_at", { ascending: false }),
   ]);
 
@@ -50,21 +66,21 @@ async function StudentLedgerContent() {
     balance > 0
       ? "Saldo pendiente a pagar"
       : balance < 0
-        ? "Saldo a favor"
+        ? "Saldo a favor (crédito disponible)"
         : "Cuenta al día";
 
   const balanceColor =
     balance > 0
-      ? "text-amber-800"
+      ? "text-amber-800 dark:text-amber-300"
       : balance < 0
-        ? "text-[#1E3A8A]"
+        ? "text-emerald-700 dark:text-[#6EE7B7]"
         : "text-[#0F766E]";
 
   const balanceBg =
     balance > 0
       ? "border-amber-200/80 bg-amber-50/40"
       : balance < 0
-        ? "border-blue-200/80 bg-blue-50/40"
+        ? "border-emerald-200 bg-emerald-50/70"
         : "border-teal-200/80 bg-teal-50/40";
 
   return (
@@ -75,6 +91,15 @@ async function StudentLedgerContent() {
         activePath="/mi-cuenta"
       />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
+        {studentCtx.isParentMode ? (
+          <LinkedStudentBanner
+            basePath="/mi-cuenta"
+            linkedStudents={studentCtx.linkedStudents}
+            activeStudentId={studentCtx.targetStudent.id}
+            activeStudentName={studentCtx.targetStudent.name}
+          />
+        ) : null}
+
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -168,17 +193,22 @@ async function StudentLedgerContent() {
   );
 }
 
-export default function StudentLedgerPage() {
+export default function StudentLedgerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hijo?: string }>;
+}) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-4xl px-4 py-10">
-          <div className="h-10 w-56 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-64 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="wallet"
+          title="Cargando tu cuenta corriente..."
+          subtitle="Calculando saldo, clases y pagos"
+        />
       }
     >
-      <StudentLedgerContent />
+      <StudentLedgerContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { getTodayIsoInTimeZone } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import { ReportsClient } from "./reports-client";
 
 async function AdminReportsContent() {
@@ -43,10 +44,11 @@ export default function AdminReportsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-64 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-72 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="reports"
+          title="Cargando reportes Excel..."
+          subtitle="Preparando módulo de exportación"
+        />
       }
     >
       <AdminReportsContent />

@@ -215,3 +215,116 @@ export function buildLedgerVoidedEmail(params: {
 
   return { subject, html, text };
 }
+
+export function buildTeacherBookingChangeEmail(params: {
+  eventType: "booked" | "cancelled";
+  isUrgent: boolean;
+  studentName: string;
+  studentEmail?: string | null;
+  subjectName: string;
+  slotDateLabel: string;
+  startTime: string;
+  endTime: string;
+  modality?: "presencial" | "virtual";
+  wasConfirmed?: boolean;
+  agendaUrl: string;
+}) {
+  const urgentPrefix = params.isUrgent ? "[URGENTE - HOY] " : "";
+  const actionLabel =
+    params.eventType === "booked"
+      ? "Nueva reserva de turno"
+      : params.wasConfirmed
+        ? "Cancelación de turno CONFIRMADO"
+        : "Cancelación de turno";
+  const modalityLabel =
+    params.modality === "virtual" ? "Virtual" : "Presencial";
+  const subject = `${urgentPrefix}${actionLabel}: ${params.studentName} (${params.startTime}–${params.endTime}) — AulaSync`;
+
+  const accentBg =
+    params.eventType === "cancelled" ? "#FEF2F2" : "#ECFDF5";
+  const accentBorder =
+    params.eventType === "cancelled" ? "#FECACA" : "#A7F3D0";
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0F172A; padding: 24px;">
+      <p style="font-weight: 700; color: #1E3A8A; font-size: 15px; margin: 0 0 16px;">AulaSync · Aviso Docente</p>
+      <h1 style="font-size: 20px; margin: 0 0 12px;">${escapeHtml(urgentPrefix + actionLabel)}</h1>
+      <div style="background: ${accentBg}; border: 1px solid ${accentBorder}; border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; font-size: 14px; line-height: 1.6;">
+        <p style="margin: 0;"><strong>Alumno:</strong> ${escapeHtml(params.studentName)}${
+          params.studentEmail ? ` (${escapeHtml(params.studentEmail)})` : ""
+        }</p>
+        <p style="margin: 4px 0 0;"><strong>Fecha:</strong> ${escapeHtml(params.slotDateLabel)}</p>
+        <p style="margin: 4px 0 0;"><strong>Horario:</strong> ${escapeHtml(params.startTime)} a ${escapeHtml(params.endTime)}</p>
+        <p style="margin: 4px 0 0;"><strong>Materia:</strong> ${escapeHtml(params.subjectName)} · <strong>Modalidad:</strong> ${escapeHtml(modalityLabel)}</p>
+      </div>
+      <div style="margin: 18px 0 24px;">
+        <a href="${escapeHtml(params.agendaUrl)}" style="display: inline-block; background: #1E3A8A; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 20px; border-radius: 8px;">
+          Abrir Agenda docente
+        </a>
+      </div>
+    </div>
+  `.trim();
+
+  const text = [
+    `${urgentPrefix}${actionLabel} — AulaSync`,
+    `Alumno: ${params.studentName}${params.studentEmail ? ` (${params.studentEmail})` : ""}`,
+    `Fecha: ${params.slotDateLabel}`,
+    `Horario: ${params.startTime} a ${params.endTime}`,
+    `Materia: ${params.subjectName} (${modalityLabel})`,
+    `Ver Agenda: ${params.agendaUrl}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function buildTeacherClassReminderEmail(params: {
+  studentName: string;
+  subjectName: string;
+  slotDateLabel: string;
+  startTime: string;
+  endTime: string;
+  modality?: "presencial" | "virtual";
+  isConfirmed: boolean;
+  leadMinutes: number;
+  agendaUrl: string;
+}) {
+  const modalityLabel =
+    params.modality === "virtual" ? "Virtual" : "Presencial";
+  const statusLabel = params.isConfirmed
+    ? "Confirmado por el alumno"
+    : "Pendiente de confirmación";
+  const subject = `Recordatorio de clase (${params.startTime}–${params.endTime}): ${params.studentName} — AulaSync`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0F172A; padding: 24px;">
+      <p style="font-weight: 700; color: #1E3A8A; font-size: 15px; margin: 0 0 16px;">AulaSync · Recordatorio Docente</p>
+      <h1 style="font-size: 20px; margin: 0 0 12px;">Tu próxima clase comienza pronto</h1>
+      <p style="font-size: 14px; color: #334155; margin: 0 0 16px;">
+        Recordatorio programado (${params.leadMinutes} min antes del inicio):
+      </p>
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; font-size: 14px; line-height: 1.6;">
+        <p style="margin: 0;"><strong>Alumno:</strong> ${escapeHtml(params.studentName)}</p>
+        <p style="margin: 4px 0 0;"><strong>Fecha:</strong> ${escapeHtml(params.slotDateLabel)}</p>
+        <p style="margin: 4px 0 0;"><strong>Horario:</strong> ${escapeHtml(params.startTime)} a ${escapeHtml(params.endTime)}</p>
+        <p style="margin: 4px 0 0;"><strong>Materia:</strong> ${escapeHtml(params.subjectName)} · <strong>Modalidad:</strong> ${escapeHtml(modalityLabel)}</p>
+        <p style="margin: 4px 0 0;"><strong>Estado:</strong> ${escapeHtml(statusLabel)}</p>
+      </div>
+      <div style="margin: 18px 0 24px;">
+        <a href="${escapeHtml(params.agendaUrl)}" style="display: inline-block; background: #0F766E; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 20px; border-radius: 8px;">
+          Ver en Agenda
+        </a>
+      </div>
+    </div>
+  `.trim();
+
+  const text = [
+    `Recordatorio de clase (${params.leadMinutes} min antes) — AulaSync`,
+    `Alumno: ${params.studentName}`,
+    `Fecha: ${params.slotDateLabel} · ${params.startTime} a ${params.endTime}`,
+    `Materia: ${params.subjectName} (${modalityLabel})`,
+    `Estado: ${statusLabel}`,
+    `Agenda: ${params.agendaUrl}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}

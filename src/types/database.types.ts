@@ -24,6 +24,10 @@ export type Database = {
           id: number
           reminder_dispatch_mode: string
           teacher_display_name: string
+          teacher_notification_email: string | null
+          teacher_notify_on_booking_changes: boolean
+          teacher_reminder_enabled: boolean
+          teacher_reminder_lead_minutes: number
           teacher_whatsapp: string | null
           timezone: string
           updated_at: string
@@ -38,6 +42,10 @@ export type Database = {
           id?: number
           reminder_dispatch_mode?: string
           teacher_display_name?: string
+          teacher_notification_email?: string | null
+          teacher_notify_on_booking_changes?: boolean
+          teacher_reminder_enabled?: boolean
+          teacher_reminder_lead_minutes?: number
           teacher_whatsapp?: string | null
           timezone?: string
           updated_at?: string
@@ -51,6 +59,10 @@ export type Database = {
           id?: number
           reminder_dispatch_mode?: string
           teacher_display_name?: string
+          teacher_notification_email?: string | null
+          teacher_notify_on_booking_changes?: boolean
+          teacher_reminder_enabled?: boolean
+          teacher_reminder_lead_minutes?: number
           teacher_whatsapp?: string | null
           timezone?: string
           updated_at?: string
@@ -73,6 +85,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
           student_id: string
           subject_id: string
+          teacher_reminder_sent_at: string | null
           topic: string | null
           updated_at: string
         }
@@ -110,6 +123,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"]
           student_id?: string
           subject_id?: string
+          teacher_reminder_sent_at?: string | null
           topic?: string | null
           updated_at?: string
         }
@@ -237,6 +251,46 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "notification_logs_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_student_links: {
+        Row: {
+          created_at: string
+          id: string
+          parent_id: string
+          relationship_label: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          parent_id: string
+          relationship_label?: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          parent_id?: string
+          relationship_label?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_student_links_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_student_links_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -563,6 +617,7 @@ export type Database = {
           p_modality?: string
           p_slot_ids: string[]
           p_subject_ids: string[]
+          p_target_student_id?: string
           p_topic?: string
         }
         Returns: string

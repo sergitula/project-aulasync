@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
 import { getTodayIsoInTimeZone } from "@/lib/date-utils";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import {
   StudentsManager,
   type StudentWithActivity,
@@ -12,7 +13,7 @@ async function AdminStudentsContent() {
   await connection();
   const { supabase } = await requireAdmin();
 
-  const [studentsRes, bookingsRes, ledgerRes] = await Promise.all([
+  const [studentsRes, bookingsRes, ledgerRes, linksRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("*")
@@ -31,6 +32,9 @@ async function AdminStudentsContent() {
       `
       ),
     supabase.from("ledger_entries").select("student_id, occurred_at"),
+    supabase
+      .from("parent_student_links")
+      .select("id, parent_id, student_id, relationship_label"),
   ]);
 
   const students = studentsRes.data ?? [];
@@ -88,6 +92,27 @@ async function AdminStudentsContent() {
 
   const todayIso = getTodayIsoInTimeZone("America/Argentina/Buenos_Aires");
   const nowMs = new Date(`${todayIso}T23:59:59Z`).getTime();
+  const nameById = new Map<string, string>();
+  for (const s of students) {
+    const full = `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim();
+    nameById.set(s.id, full || s.email || "Alumno");
+  }
+
+  const linksByParent = new Map<
+    string,
+    Array<{ linkId: string; studentId: string; studentName: string; label: string }>
+  >();
+  for (const lk of linksRes.data ?? []) {
+    const arr = linksByParent.get(lk.parent_id) ?? [];
+    arr.push({
+      linkId: lk.id,
+      studentId: lk.student_id,
+      studentName: nameById.get(lk.student_id) ?? "Alumno",
+      label: lk.relationship_label,
+    });
+    linksByParent.set(lk.parent_id, arr);
+  }
+
   const enrichedStudents: StudentWithActivity[] = students.map((profile) => {
     const st = statsMap.get(profile.id);
     const lastMs = st?.lastMs ?? new Date(profile.created_at).getTime();
@@ -105,6 +130,7 @@ async function AdminStudentsContent() {
       activeBookings: st?.activeBookings ?? 0,
       totalBookings: st?.totalBookings ?? 0,
       canHardDelete: !hasTaught && !hasLedger,
+      linkedChildren: linksByParent.get(profile.id) ?? [],
     };
   });
 
@@ -133,10 +159,11 @@ export default function AdminStudentsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-48 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-72 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="students"
+          title="Cargando padrón de alumnos..."
+          subtitle="Obteniendo perfiles y estados de alta"
+        />
       }
     >
       <AdminStudentsContent />

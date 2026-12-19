@@ -61,3 +61,45 @@ El sistema SHALL mostrar colapsados por defecto detrás de botones desplegables 
 #### Scenario: Docente accede a /admin/alumnos o /admin/cuenta-corriente desde celular
 - **WHEN** el Administrador abre `/admin/alumnos`, `/admin/cuenta-corriente`, `/admin/precios` o `/admin/reportes`
 - **THEN** visualiza de inmediato los listados y acciones principales sin recuadros de formularios bloqueando la pantalla, y puede desplegar el formulario correspondiente en un clic
+
+### Requirement: Indicadores de carga intermedios con ícono y mensaje
+Todas las rutas principales de la aplicación SHALL mostrar un estado de carga intermedio (`PageLoadingState`) con un ícono visible y un mensaje breve contextual en lugar de bloques grises vacíos durante la navegación o carga en servidor.
+
+#### Scenario: Navegación entre secciones
+- **WHEN** un usuario navega entre `/horarios`, `/precios`, `/mis-clases`, `/mi-cuenta`, `/perfil` o cualquiera de las pantallas de `/admin/*`
+- **THEN** mientras carga la ruta se presenta un indicador centrado con ícono temático animado y texto corto descriptivo.
+
+### Requirement: Separación visual de controles de alumno para el rol docente
+Cuando el usuario autenticado tiene rol `admin`, la interfaz SHALL ocultar los accesos exclusivos de alumno (`Mis clases`, `Mi cuenta`) en la barra de navegación y mostrar `/horarios` en modo vista previa sin permitir auto-reservarse.
+
+#### Scenario: Docente navega por el navbar y la grilla pública
+- **WHEN** un usuario con rol `admin` visualiza el navbar o ingresa a `/horarios`
+- **THEN** no ve `Mis clases` ni `Mi cuenta` en la navegación, y en `/horarios` ve la disponibilidad en modo vista previa con un acceso directo a `/admin/horarios` para inscribir alumnos.
+
+### Requirement: Scroll automático al formulario de reserva en /horarios
+En la grilla de `/horarios`, seleccionar cualquier franja disponible SHALL desplazar suavemente la vista hacia el panel de reserva incluso cuando ya había otra franja seleccionada previamente.
+
+#### Scenario: Alumno cambia de franja desde la parte inferior de la tabla
+- **WHEN** un alumno ya seleccionó una franja y luego hace clic en otra franja ubicada más abajo en la tabla
+- **THEN** la ventana realiza scroll suave hasta el panel de reserva actualizado.
+
+### Requirement: Cambio de vista Docente / Alumno para administradores
+Los usuarios con rol real `admin` SHALL contar con un botón en el menú desplegable de su perfil para alternar entre "Vista Docente" y "Vista Alumno" sin modificar su rol en la base de datos.
+
+#### Scenario: Administrador activa Vista Alumno y vuelve a Vista Docente
+- **WHEN** un administrador hace clic en "Cambiar a vista Alumno" en el menú de su perfil
+- **THEN** la navegación y `/horarios` muestran la experiencia exacta de un alumno habilitado, manteniendo en el menú del perfil la opción "Volver a vista Docente" para regresar inmediatamente.
+
+### Requirement: Centrado de tarjetas en grillas incompletas
+Las grillas de tarjetas de navegación en `/admin` y la cartelera de tarifas en `/precios` SHALL centrar las filas finales cuando contengan menos de 3 elementos en escritorio.
+
+#### Scenario: Grilla de 7 accesos rápidos en /admin
+- **WHEN** se renderizan las 7 tarjetas de acceso rápido en `/admin` en escritorio
+- **THEN** las 2 filas completas muestran 3 tarjetas cada una y la última tarjeta aparece centrada horizontalmente.
+
+### Requirement: Validación inline campo por campo con react-hook-form
+Todos los formularios principales de creación y edición SHALL validar cada campo en cliente con `react-hook-form` (`noValidate`), resaltando el input inválido en rojo y mostrando el mensaje de error específico debajo del campo.
+
+#### Scenario: Usuario ingresa un dato inválido en un formulario
+- **WHEN** un usuario deja vacío un campo requerido o ingresa un formato inválido (correo mal formado, monto <= 0, WhatsApp demasiado corto, hora de fin <= hora de inicio)
+- **THEN** el campo se marca con borde rojo y aparece una advertencia clara en rojo directamente debajo de ese input antes de enviar al servidor.

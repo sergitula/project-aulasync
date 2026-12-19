@@ -2,7 +2,9 @@
 
 import {
   useActionState,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   useTransition,
@@ -79,8 +81,10 @@ interface ScheduleGridClientProps {
   slots: PublicAvailabilitySlot[];
   subjects: SubjectOption[];
   isAuthenticated: boolean;
+  isAdmin?: boolean;
   profileCompleted: boolean;
   canBook: boolean;
+  targetStudentId?: string;
   myBookings: MyBookingInfo[];
 }
 
@@ -175,6 +179,7 @@ function SlotBookingForm({
   mySlotSet,
   subjects,
   isJoiningGroup,
+  targetStudentId,
   onClose,
 }: {
   slot: PublicAvailabilitySlot;
@@ -182,6 +187,7 @@ function SlotBookingForm({
   mySlotSet: Set<string>;
   subjects: SubjectOption[];
   isJoiningGroup: boolean;
+  targetStudentId?: string;
   onClose: () => void;
 }) {
   const [state, formAction, isPending] = useActionState<
@@ -236,6 +242,9 @@ function SlotBookingForm({
         value={computedSubjectIds.join(",")}
       />
       <input type="hidden" name="modality" value={modality} />
+      {targetStudentId ? (
+        <input type="hidden" name="target_student_id" value={targetStudentId} />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-slate-700">
@@ -461,8 +470,10 @@ export function ScheduleGridClient({
   slots,
   subjects,
   isAuthenticated,
+  isAdmin = false,
   profileCompleted,
   canBook,
+  targetStudentId,
   myBookings,
 }: ScheduleGridClientProps) {
   const [viewMode, setViewMode] = useState<"list" | "table">("list");
@@ -471,6 +482,18 @@ export function ScheduleGridClient({
   );
   const [weekPage, setWeekPage] = useState<0 | 1>(0);
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
+  const bookingPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!activeSlotId) return;
+    if (viewMode !== "table") return;
+    requestAnimationFrame(() => {
+      bookingPanelRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  }, [activeSlotId, viewMode]);
   const [cancelConfirmSession, setCancelConfirmSession] = useState<{
     sessionGroupId: string;
     label: string;
@@ -633,7 +656,20 @@ export function ScheduleGridClient({
         </div>
       </div>
 
-      {!isAuthenticated ? (
+      {isAdmin ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
+          <span>
+            Estás viendo la grilla pública en <strong>modo vista previa docente</strong>.
+            Para inscribir alumnos manualmente, usá tu Agenda docente.
+          </span>
+          <Link
+            href="/admin/horarios"
+            className="font-semibold text-[#1E3A8A] hover:underline"
+          >
+            Ir a Agenda docente →
+          </Link>
+        </div>
+      ) : !isAuthenticated ? (
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
           Estás viendo la grilla como invitado.{" "}
           <Link
@@ -756,8 +792,11 @@ export function ScheduleGridClient({
             </div>
           ) : null}
 
-          {activeSlotInfo && isAuthenticated && profileCompleted && canBook ? (
-            <div className="rounded-2xl border border-[#1E3A8A]/30 bg-white p-4 shadow-xs">
+          {activeSlotInfo && !isAdmin && isAuthenticated && profileCompleted && canBook ? (
+            <div
+              ref={bookingPanelRef}
+              className="scroll-mt-24 rounded-2xl border border-[#1E3A8A]/30 bg-white p-4 shadow-xs"
+            >
               <p className="mb-2 text-xs font-semibold capitalize text-[#1E3A8A]">
                 Reservando el {formatIsoDateLong(activeSlotInfo.dateIso)} desde{" "}
                 {formatTimeShort(activeSlotInfo.slot.start_time)}
@@ -769,6 +808,7 @@ export function ScheduleGridClient({
                 mySlotSet={mySlotSet}
                 subjects={subjects}
                 isJoiningGroup={activeSlotInfo.canJoinGroup}
+                targetStudentId={targetStudentId}
                 onClose={() => setActiveSlotId(null)}
               />
             </div>
@@ -1172,6 +1212,7 @@ export function ScheduleGridClient({
                             mySlotSet={mySlotSet}
                             subjects={subjects}
                             isJoiningGroup={canJoinGroup}
+                            targetStudentId={targetStudentId}
                             onClose={() => setActiveSlotId(null)}
                           />
                         </div>

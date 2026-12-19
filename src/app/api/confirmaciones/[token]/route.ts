@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service";
+import { notifyTeacherOfBookingChange } from "@/lib/email/teacher-notifications";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,6 +34,19 @@ export async function GET(
 
   const row = Array.isArray(data) ? data[0] : data;
   const outcome = row?.outcome ?? "not_found";
+
+  if (action === "cancel" && outcome === "cancelled" && row?.slot_date && row?.start_time && row?.end_time) {
+    const serviceClient = createServiceRoleClient();
+    await notifyTeacherOfBookingChange(serviceClient ?? supabase, {
+      eventType: "cancelled",
+      studentName: "Alumno (vía enlace de confirmación)",
+      subjectName: row.subjects_summary ?? "Clase particular",
+      slotDate: row.slot_date,
+      startTime: row.start_time,
+      endTime: row.end_time,
+      wasConfirmed: true,
+    });
+  }
 
   const params = new URLSearchParams({ result: outcome });
   if (row?.slot_date) params.set("date", row.slot_date);

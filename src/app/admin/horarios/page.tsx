@@ -8,6 +8,7 @@ import {
 } from "@/lib/date-utils";
 import { getActiveEmailProviderName } from "@/lib/email/mailer";
 import { AppNavbar } from "@/components/app-navbar";
+import { PageLoadingState } from "@/components/page-loading-state";
 import {
   ScheduleAdminClient,
   type AdminSlotWithBookings,
@@ -31,6 +32,10 @@ async function AdminScheduleContent() {
     reminder_dispatch_mode: "automatic",
     earnings_reset_at: null,
     teacher_display_name: "Franco Tula",
+    teacher_notification_email: null,
+    teacher_notify_on_booking_changes: true,
+    teacher_reminder_enabled: false,
+    teacher_reminder_lead_minutes: 30,
     teacher_whatsapp: null,
     timezone: "America/Argentina/Buenos_Aires",
     currency: "ARS",
@@ -198,10 +203,11 @@ export default function AdminSchedulePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-5xl px-4 py-10">
-          <div className="h-10 w-64 rounded-lg bg-slate-100" />
-          <div className="mt-6 h-80 rounded-2xl bg-slate-100" />
-        </div>
+        <PageLoadingState
+          icon="calendar"
+          title="Cargando agenda docente..."
+          subtitle="Obteniendo turnos y plantilla semanal"
+        />
       }
     >
       <AdminScheduleContent />

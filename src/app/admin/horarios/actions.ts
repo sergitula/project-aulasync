@@ -309,6 +309,15 @@ export async function deleteTemplatesByDay(formData: FormData) {
   revalidatePath("/admin/horarios");
 }
 
+export async function deleteAllTemplates() {
+  const { supabase } = await requireAdmin();
+  await supabase
+    .from("schedule_templates")
+    .delete()
+    .gte("day_of_week", 0);
+  revalidatePath("/admin/horarios");
+}
+
 export async function generateSlotsFromTemplates(
   _prev: ScheduleActionState,
   formData: FormData
