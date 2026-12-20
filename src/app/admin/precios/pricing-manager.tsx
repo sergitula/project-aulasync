@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
-import { useActionToast } from "@/lib/use-action-toast";
+import { withActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validateNonNegativeAmount,
@@ -49,15 +49,16 @@ function EditPricingForm({
   item: PricingRow;
   onDone: () => void;
 }) {
-  const [state, formAction, isPending] = useActionState<
+  const [, formAction, isPending] = useActionState<
     PricingActionState,
     FormData
-  >(updatePricingItem, {});
-
-  useActionToast(state, {
-    successTitle: "Tarifa actualizada",
-    errorTitle: "No se pudo actualizar la tarifa",
-  });
+  >(
+    withActionToast(updatePricingItem, {
+      successTitle: "Tarifa actualizada",
+      errorTitle: "No se pudo actualizar la tarifa",
+    }),
+    {}
+  );
 
   return (
     <form
@@ -175,23 +176,26 @@ export function PricingManager({
   teacherDisplayName: string;
   teacherWhatsapp: string;
 }) {
-  const [state, formAction, isPending] = useActionState<
+  const [, formAction, isPending] = useActionState<
     PricingActionState,
     FormData
-  >(createPricingItem, {});
-  const [contactState, contactAction, isSavingContact] = useActionState<
+  >(
+    withActionToast(createPricingItem, {
+      successTitle: "Tarifa publicada",
+      errorTitle: "No se pudo publicar la tarifa",
+    }),
+    {}
+  );
+  const [, contactAction, isSavingContact] = useActionState<
     PricingActionState,
     FormData
-  >(updateTeacherContactAction, {});
-
-  useActionToast(state, {
-    successTitle: "Tarifa publicada",
-    errorTitle: "No se pudo publicar la tarifa",
-  });
-  useActionToast(contactState, {
-    successTitle: "Contacto actualizado",
-    errorTitle: "No se pudo guardar el contacto",
-  });
+  >(
+    withActionToast(updateTeacherContactAction, {
+      successTitle: "Contacto actualizado",
+      errorTitle: "No se pudo guardar el contacto",
+    }),
+    {}
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<PricingRow | null>(
     null
@@ -620,7 +624,12 @@ export function PricingManager({
                   {/* Acciones en escritorio (>= md) intactas */}
                   <div className="hidden flex-wrap items-center gap-2 md:flex">
                     {!item.is_default_base_rate ? (
-                      <form action={setDefaultBaseRateAction}>
+                      <form
+                        action={async (fd) => {
+                          await setDefaultBaseRateAction(fd);
+                          toast.success("Tarifa base actualizada");
+                        }}
+                      >
                         <input type="hidden" name="id" value={item.id} />
                         <button
                           type="submit"
@@ -641,7 +650,16 @@ export function PricingManager({
                       Editar
                     </button>
 
-                    <form action={togglePricingItemActiveAction}>
+                    <form
+                      action={async (fd) => {
+                        await togglePricingItemActiveAction(fd);
+                        toast.success(
+                          item.is_active
+                            ? "Tarifa ocultada"
+                            : "Tarifa visible nuevamente"
+                        );
+                      }}
+                    >
                       <input type="hidden" name="id" value={item.id} />
                       <input
                         type="hidden"
@@ -686,8 +704,12 @@ export function PricingManager({
         variant="danger"
         onCancel={() => setConfirmDeleteItem(null)}
         formAction={async (fd) => {
+          const title = confirmDeleteItem?.title ?? "Tarifa";
           await deletePricingItemAction(fd);
           setConfirmDeleteItem(null);
+          toast.success("Tarifa eliminada", {
+            description: `«${title}» fue quitada de la cartelera.`,
+          });
         }}
       >
         <input type="hidden" name="id" value={confirmDeleteItem?.id ?? ""} />

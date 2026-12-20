@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { cancelOwnBookingSessionAction } from "./actions";
 
@@ -42,6 +43,9 @@ export function CancelSessionButton({
           startTransition(async () => {
             await cancelOwnBookingSessionAction(fd);
             setOpen(false);
+            toast.success("Reserva cancelada", {
+              description: "Tu lugar se liberó al instante en la grilla.",
+            });
           });
         }}
       >

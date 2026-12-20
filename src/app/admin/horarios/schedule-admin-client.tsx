@@ -24,7 +24,7 @@ import {
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
-import { useActionToast } from "@/lib/use-action-toast";
+import { withActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
   addDaysIso,
@@ -299,39 +299,46 @@ function BookingRowItem({
   const [taughtValidationError, setTaughtValidationError] = useState<
     string | null
   >(null);
-  const [remState, remAction, isSendingRem] = useActionState<
+  const [, remAction, isSendingRem] = useActionState<
     ScheduleActionState,
     FormData
-  >(sendSingleSessionReminderByAdmin, {});
-  const [taughtState, taughtAction, isMarkingTaught] = useActionState<
+  >(
+    withActionToast(sendSingleSessionReminderByAdmin, {
+      successTitle: "Recordatorio enviado",
+      errorTitle: "No se pudo enviar el recordatorio",
+    }),
+    {}
+  );
+  const [, taughtAction, isMarkingTaught] = useActionState<
     ScheduleActionState,
     FormData
-  >(markSessionTaughtByAdmin, {});
-  const [notTaughtState, notTaughtAction, isMarkingNotTaught] = useActionState<
+  >(
+    withActionToast(markSessionTaughtByAdmin, {
+      successTitle: "Clase marcada como Dictada",
+      errorTitle: "No se pudo marcar como Dictada",
+    }),
+    {}
+  );
+  const [, notTaughtAction, isMarkingNotTaught] = useActionState<
     ScheduleActionState,
     FormData
-  >(markSessionNotTaughtByAdmin, {});
-  const [removeState, removeAction, isRemoving] = useActionState<
+  >(
+    withActionToast(markSessionNotTaughtByAdmin, {
+      successTitle: "Clase marcada como No dictada",
+      errorTitle: "No se pudo marcar como No dictada",
+    }),
+    {}
+  );
+  const [, removeAction, isRemoving] = useActionState<
     ScheduleActionState,
     FormData
-  >(removeStudentBookingSessionByAdmin, {});
-
-  useActionToast(remState, {
-    successTitle: "Recordatorio enviado",
-    errorTitle: "No se pudo enviar el recordatorio",
-  });
-  useActionToast(taughtState, {
-    successTitle: "Clase marcada como Dictada",
-    errorTitle: "No se pudo marcar como Dictada",
-  });
-  useActionToast(notTaughtState, {
-    successTitle: "Clase marcada como No dictada",
-    errorTitle: "No se pudo marcar como No dictada",
-  });
-  useActionToast(removeState, {
-    successTitle: "Alumno quitado del turno",
-    errorTitle: "No se pudo quitar al alumno",
-  });
+  >(
+    withActionToast(removeStudentBookingSessionByAdmin, {
+      successTitle: "Alumno quitado del turno",
+      errorTitle: "No se pudo quitar al alumno",
+    }),
+    {}
+  );
 
   // Calcular todos los bloques activos de la sesión en este día
   const sessionBlocks = daySlots
@@ -935,39 +942,46 @@ function AdminSlotCard({
     isTaught: boolean;
   } | null>(null);
 
-  const [addState, addAction, isAdding] = useActionState<
+  const [, addAction, isAdding] = useActionState<
     ScheduleActionState,
     FormData
-  >(addStudentToSlotByAdmin, {});
-  const [blockState, blockAction, isBlocking] = useActionState<
+  >(
+    withActionToast(addStudentToSlotByAdmin, {
+      successTitle: "Alumno inscripto",
+      errorTitle: "No se pudo inscribir al alumno",
+    }),
+    {}
+  );
+  const [, blockAction, isBlocking] = useActionState<
     ScheduleActionState,
     FormData
-  >(blockSlotByAdmin, {});
-  const [forceDelState, forceDelAction, isForceDeleting] = useActionState<
+  >(
+    withActionToast(blockSlotByAdmin, {
+      successTitle: "Turno bloqueado",
+      errorTitle: "No se pudo bloquear el turno",
+    }),
+    {}
+  );
+  const [, forceDelAction, isForceDeleting] = useActionState<
     ScheduleActionState,
     FormData
-  >(forceDeleteSlotByAdmin, {});
-  const [revertState, revertAction, isReverting] = useActionState<
+  >(
+    withActionToast(forceDeleteSlotByAdmin, {
+      successTitle: "Turno eliminado",
+      errorTitle: "No se pudo eliminar el turno",
+    }),
+    {}
+  );
+  const [, revertAction, isReverting] = useActionState<
     ScheduleActionState,
     FormData
-  >(revertSessionStatusByAdmin, {});
-
-  useActionToast(addState, {
-    successTitle: "Alumno inscripto",
-    errorTitle: "No se pudo inscribir al alumno",
-  });
-  useActionToast(blockState, {
-    successTitle: "Turno bloqueado",
-    errorTitle: "No se pudo bloquear el turno",
-  });
-  useActionToast(forceDelState, {
-    successTitle: "Turno eliminado",
-    errorTitle: "No se pudo eliminar el turno",
-  });
-  useActionToast(revertState, {
-    successTitle: "Estado revertido",
-    errorTitle: "No se pudo revertir el estado",
-  });
+  >(
+    withActionToast(revertSessionStatusByAdmin, {
+      successTitle: "Estado revertido",
+      errorTitle: "No se pudo revertir el estado",
+    }),
+    {}
+  );
 
   const hasTaughtBooking = slot.bookings.some((b) => b.status === "taught");
 
@@ -1039,7 +1053,14 @@ function AdminSlotCard({
               + Inscribir
             </button>
           ) : (
-            <form action={unblockSlotByAdmin}>
+            <form
+              action={async (fd) => {
+                await unblockSlotByAdmin(fd);
+                toast.success("Turno desbloqueado", {
+                  description: `${formatTimeShort(slot.start_time)} – ${formatTimeShort(slot.end_time)} volvió a estar disponible.`,
+                });
+              }}
+            >
               <input type="hidden" name="slot_id" value={slot.id} />
               <button
                 type="submit"
@@ -1155,7 +1176,14 @@ function AdminSlotCard({
               </button>
             </>
           ) : (
-            <form action={unblockSlotByAdmin}>
+            <form
+              action={async (fd) => {
+                await unblockSlotByAdmin(fd);
+                toast.success("Turno desbloqueado", {
+                  description: `${formatTimeShort(slot.start_time)} – ${formatTimeShort(slot.end_time)} volvió a estar disponible.`,
+                });
+              }}
+            >
               <input type="hidden" name="slot_id" value={slot.id} />
               <button
                 type="submit"
@@ -1312,6 +1340,9 @@ function AdminSlotCard({
           startDeleteEmpty(async () => {
             await deleteSingleEmptySlotByAdmin(fd);
             setConfirmDeleteEmptyOpen(false);
+            toast.success("Turno vacío eliminado", {
+              description: `Se quitó la franja ${formatTimeShort(slot.start_time)} – ${formatTimeShort(slot.end_time)}.`,
+            });
           });
         }}
       >
@@ -1624,85 +1655,102 @@ export function ScheduleAdminClient({
     "agenda" | "templates" | "notifications" | "settings"
   >("agenda");
 
-  const [settingsState, settingsAction, isSavingSettings] = useActionState<
+  const [, settingsAction, isSavingSettings] = useActionState<
     ScheduleActionState,
     FormData
-  >(updateAppSettings, {});
-  const [tplState, tplAction, isAddingTpl] = useActionState<
+  >(
+    withActionToast(updateAppSettings, {
+      successTitle: "Configuración guardada",
+      errorTitle: "No se pudo guardar la configuración",
+    }),
+    {}
+  );
+  const [, tplAction, isAddingTpl] = useActionState<
     ScheduleActionState,
     FormData
-  >(createScheduleTemplatesByRange, {});
-  const [genState, genAction, isGenerating] = useActionState<
+  >(
+    withActionToast(createScheduleTemplatesByRange, {
+      successTitle: "Plantilla actualizada",
+      errorTitle: "No se pudo agregar la jornada",
+    }),
+    {}
+  );
+  const [, genAction, isGenerating] = useActionState<
     ScheduleActionState,
     FormData
-  >(generateSlotsFromTemplates, {});
-  const [slotState, slotAction, isCreatingSlot] = useActionState<
+  >(
+    withActionToast(generateSlotsFromTemplates, {
+      successTitle: "Franjas generadas",
+      errorTitle: "No se pudieron generar las franjas",
+    }),
+    {}
+  );
+  const [, slotAction, isCreatingSlot] = useActionState<
     ScheduleActionState,
     FormData
-  >(createSingleSlot, {});
-  const [rangeBlockState, rangeBlockAction, isBlockingRange] = useActionState<
+  >(
+    withActionToast(createSingleSlot, {
+      successTitle: "Franja creada",
+      errorTitle: "No se pudo crear la franja",
+    }),
+    {}
+  );
+  const [, rangeBlockAction, isBlockingRange] = useActionState<
     ScheduleActionState,
     FormData
-  >(blockSlotsRangeByAdmin, {});
-  const [rangeDelState, rangeDelAction, isDeletingRange] = useActionState<
+  >(
+    withActionToast(blockSlotsRangeByAdmin, {
+      successTitle: "Rango bloqueado",
+      errorTitle: "No se pudo bloquear el rango",
+    }),
+    {}
+  );
+  const [, rangeDelAction, isDeletingRange] = useActionState<
     ScheduleActionState,
     FormData
-  >(deleteEmptySlotsRangeByAdmin, {});
-  const [rangeCapState, rangeCapAction, isUpdatingRangeCap] = useActionState<
+  >(
+    withActionToast(deleteEmptySlotsRangeByAdmin, {
+      successTitle: "Turnos eliminados",
+      errorTitle: "No se pudieron eliminar los turnos",
+    }),
+    {}
+  );
+  const [, rangeCapAction, isUpdatingRangeCap] = useActionState<
     ScheduleActionState,
     FormData
-  >(updateSlotsCapacityRangeByAdmin, {});
+  >(
+    withActionToast(updateSlotsCapacityRangeByAdmin, {
+      successTitle: "Cupo actualizado en el rango",
+      errorTitle: "No se pudo cambiar el cupo",
+    }),
+    {}
+  );
   const [rangeCapMode, setRangeCapMode] = useState<"" | "strict" | "mixed">(
     "mixed"
   );
   const [rangeCapMax, setRangeCapMax] = useState<number>(
     settings.default_mixed_capacity
   );
-  const [remindState, remindAction, isSendingReminders] = useActionState<
+  const [, remindAction, isSendingReminders] = useActionState<
     ScheduleActionState,
     FormData
-  >(triggerPendingConfirmationsByAdmin, {});
-  const [remindCfgState, remindCfgAction, isSavingRemindCfg] = useActionState<
+  >(
+    withActionToast(triggerPendingConfirmationsByAdmin, {
+      successTitle: "Recordatorios procesados",
+      errorTitle: "No se pudieron enviar los recordatorios",
+    }),
+    {}
+  );
+  const [, remindCfgAction, isSavingRemindCfg] = useActionState<
     ScheduleActionState,
     FormData
-  >(updateReminderSettingsByAdmin, {});
-
-  useActionToast(settingsState, {
-    successTitle: "Configuración guardada",
-    errorTitle: "No se pudo guardar la configuración",
-  });
-  useActionToast(tplState, {
-    successTitle: "Plantilla actualizada",
-    errorTitle: "No se pudo agregar la jornada",
-  });
-  useActionToast(genState, {
-    successTitle: "Franjas generadas",
-    errorTitle: "No se pudieron generar las franjas",
-  });
-  useActionToast(slotState, {
-    successTitle: "Franja creada",
-    errorTitle: "No se pudo crear la franja",
-  });
-  useActionToast(rangeBlockState, {
-    successTitle: "Rango bloqueado",
-    errorTitle: "No se pudo bloquear el rango",
-  });
-  useActionToast(rangeDelState, {
-    successTitle: "Turnos eliminados",
-    errorTitle: "No se pudieron eliminar los turnos",
-  });
-  useActionToast(rangeCapState, {
-    successTitle: "Cupo actualizado en el rango",
-    errorTitle: "No se pudo cambiar el cupo",
-  });
-  useActionToast(remindState, {
-    successTitle: "Recordatorios procesados",
-    errorTitle: "No se pudieron enviar los recordatorios",
-  });
-  useActionToast(remindCfgState, {
-    successTitle: "Configuración de avisos guardada",
-    errorTitle: "No se pudo guardar la configuración",
-  });
+  >(
+    withActionToast(updateReminderSettingsByAdmin, {
+      successTitle: "Configuración de avisos guardada",
+      errorTitle: "No se pudo guardar la configuración",
+    }),
+    {}
+  );
   const [reminderMode, setReminderMode] = useState<"automatic" | "manual">(
     settings.reminder_dispatch_mode === "manual" ? "manual" : "automatic"
   );
@@ -3117,7 +3165,10 @@ export function ScheduleAdminClient({
                         {dayTemplates.map((tpl) => (
                           <form
                             key={tpl.id}
-                            action={deleteScheduleTemplate}
+                            action={async (fd) => {
+                              await deleteScheduleTemplate(fd);
+                              toast.success("Bloque quitado de la plantilla");
+                            }}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs"
                           >
                             <input type="hidden" name="id" value={tpl.id} />
@@ -3574,6 +3625,9 @@ export function ScheduleAdminClient({
         formAction={async (fd) => {
           await deleteTemplatesByDay(fd);
           setConfirmClearDay(null);
+          toast.success("Bloques del día eliminados", {
+            description: "Tu plantilla semanal fue actualizada.",
+          });
         }}
       >
         <input
@@ -3593,6 +3647,7 @@ export function ScheduleAdminClient({
         formAction={async () => {
           await deleteAllTemplates();
           setConfirmClearAllTemplates(false);
+          toast.success("Plantilla semanal vaciada");
         }}
       />
 
@@ -3606,6 +3661,7 @@ export function ScheduleAdminClient({
         formAction={async () => {
           await clearNotificationLogsByAdmin();
           setConfirmClearLogs(false);
+          toast.success("Historial de correos limpiado");
         }}
       />
 

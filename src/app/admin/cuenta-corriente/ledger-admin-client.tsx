@@ -3,10 +3,11 @@
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { LuChevronDown, LuPlus } from "react-icons/lu";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { formatCurrency } from "@/lib/format-currency";
-import { useActionToast } from "@/lib/use-action-toast";
+import { withActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validatePositiveAmount,
@@ -69,31 +70,36 @@ export function LedgerAdminClient({
   todayIso: string;
   earningsResetAt: string | null;
 }) {
-  const [state, formAction, isPending] = useActionState<
+  const [, formAction, isPending] = useActionState<
     LedgerActionState,
     FormData
-  >(recordPaymentByAdmin, {});
-  const [chargeState, chargeAction, isCharging] = useActionState<
+  >(
+    withActionToast(recordPaymentByAdmin, {
+      successTitle: "Pago registrado",
+      errorTitle: "No se pudo registrar el pago",
+    }),
+    {}
+  );
+  const [, chargeAction, isCharging] = useActionState<
     LedgerActionState,
     FormData
-  >(recordManualChargeByAdmin, {});
-  const [voidState, voidAction, isVoiding] = useActionState<
+  >(
+    withActionToast(recordManualChargeByAdmin, {
+      successTitle: "Deuda previa registrada",
+      errorTitle: "No se pudo registrar la deuda",
+    }),
+    {}
+  );
+  const [, voidAction, isVoiding] = useActionState<
     LedgerActionState,
     FormData
-  >(deleteLedgerEntryByAdmin, {});
-
-  useActionToast(state, {
-    successTitle: "Pago registrado",
-    errorTitle: "No se pudo registrar el pago",
-  });
-  useActionToast(chargeState, {
-    successTitle: "Deuda previa registrada",
-    errorTitle: "No se pudo registrar la deuda",
-  });
-  useActionToast(voidState, {
-    successTitle: "Movimiento anulado",
-    errorTitle: "No se pudo anular",
-  });
+  >(
+    withActionToast(deleteLedgerEntryByAdmin, {
+      successTitle: "Movimiento anulado",
+      errorTitle: "No se pudo anular",
+    }),
+    {}
+  );
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null);
@@ -209,7 +215,12 @@ export function LedgerAdminClient({
 
           <div className="flex flex-wrap items-center gap-2">
             {earningsResetAt ? (
-              <form action={clearEarningsResetByAdmin}>
+              <form
+                action={async () => {
+                  await clearEarningsResetByAdmin();
+                  toast.success("Mostrando acumulado histórico completo");
+                }}
+              >
                 <button
                   type="submit"
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -840,6 +851,9 @@ export function LedgerAdminClient({
         formAction={async () => {
           await resetEarningsPeriodByAdmin();
           setConfirmingReset(false);
+          toast.success("Período de ganancias reiniciado a $0", {
+            description: "Los saldos e historial de alumnos permanecen intactos.",
+          });
         }}
       />
 

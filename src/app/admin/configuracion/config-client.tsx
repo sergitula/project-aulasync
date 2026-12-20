@@ -3,15 +3,17 @@
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { LuBell, LuClock, LuHistory, LuMail, LuSettings } from "react-icons/lu";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import type { Database } from "@/types/database.types";
 import { formatDurationMinutes } from "@/lib/date-utils";
-import { useActionToast } from "@/lib/use-action-toast";
+import { withActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validateEmailOptional,
   validateIntegerRange,
+  validateShortText,
 } from "@/lib/validations/forms";
 import {
   clearNotificationLogsByAdmin,
@@ -139,22 +141,51 @@ export function ConfigAdminClient({
   }, [notificationLogs, histRecipient, histCategory, histStatus, histQuery]);
 
   // Notificaciones a alumnos
-  const [remSettingsState, remSettingsAction, isSavingRem] = useActionState<
+  const [, remSettingsAction, isSavingRem] = useActionState<
     ScheduleActionState,
     FormData
-  >(updateReminderSettingsByAdmin, {});
-  const [triggerRemState, triggerRemAction, isTriggeringRem] = useActionState<
+  >(
+    withActionToast(updateReminderSettingsByAdmin, {
+      successTitle: "Preferencias guardadas",
+      errorTitle: "Error al guardar",
+    }),
+    {}
+  );
+  const [, triggerRemAction, isTriggeringRem] = useActionState<
     ScheduleActionState,
     FormData
-  >(triggerPendingConfirmationsByAdmin, {});
-  const [manualPrefsState, manualPrefsAction, isSavingManualPrefs] =
-    useActionState<ConfigActionState, FormData>(
-      updateAdminManualNotificationPrefsAction,
-      {}
-    );
+  >(
+    withActionToast(triggerPendingConfirmationsByAdmin, {
+      successTitle: "Recordatorios procesados",
+      errorTitle: "Error al enviar",
+    }),
+    {}
+  );
+  const [, manualPrefsAction, isSavingManualPrefs] = useActionState<
+    ConfigActionState,
+    FormData
+  >(
+    withActionToast(updateAdminManualNotificationPrefsAction, {
+      successTitle: "Avisos manuales actualizados",
+      errorTitle: "Error al guardar",
+    }),
+    {}
+  );
   const [remLeadMinutes, setRemLeadMinutes] = useState<number>(
     settings.confirmation_lead_minutes
   );
+  const remSettingsForm = useForm<{
+    reminder_dispatch_mode: "automatic" | "manual";
+    confirmation_lead_minutes: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      reminder_dispatch_mode:
+        settings.reminder_dispatch_mode === "manual" ? "manual" : "automatic",
+      confirmation_lead_minutes: String(settings.confirmation_lead_minutes),
+    },
+  });
   const [customSendMinutes, setCustomSendMinutes] = useState<number>(240);
   const [confirmBulkReminder, setConfirmBulkReminder] = useState<
     | { mode: "configured" }
@@ -164,16 +195,26 @@ export function ConfigAdminClient({
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
 
   // Notificaciones al docente
-  const [teacherNotifState, teacherNotifAction, isSavingTeacherNotif] =
-    useActionState<ConfigActionState, FormData>(
-      updateTeacherNotificationSettingsAction,
-      {}
-    );
-  const [teacherTriggerState, teacherTriggerAction, isTriggeringTeacher] =
-    useActionState<ConfigActionState, FormData>(
-      triggerTeacherRemindersNowAction,
-      {}
-    );
+  const [, teacherNotifAction, isSavingTeacherNotif] = useActionState<
+    ConfigActionState,
+    FormData
+  >(
+    withActionToast(updateTeacherNotificationSettingsAction, {
+      successTitle: "Notificaciones docentes guardadas",
+      errorTitle: "Error al guardar",
+    }),
+    {}
+  );
+  const [, teacherTriggerAction, isTriggeringTeacher] = useActionState<
+    ConfigActionState,
+    FormData
+  >(
+    withActionToast(triggerTeacherRemindersNowAction, {
+      successTitle: "Recordatorios docentes procesados",
+      errorTitle: "Error al enviar",
+    }),
+    {}
+  );
   const [teacherLeadMinutes, setTeacherLeadMinutes] = useState<number>(
     settings.teacher_reminder_lead_minutes
   );
@@ -196,34 +237,37 @@ export function ConfigAdminClient({
   });
 
   // Configuración general
-  const [settingsState, settingsAction, isSavingSettings] = useActionState<
+  const [, settingsAction, isSavingSettings] = useActionState<
     ScheduleActionState,
     FormData
-  >(updateAppSettings, {});
-
-  useActionToast(remSettingsState, {
-    successTitle: "Preferencias guardadas",
-    errorTitle: "Error al guardar",
-  });
-  useActionToast(triggerRemState, {
-    successTitle: "Recordatorios procesados",
-    errorTitle: "Error al enviar",
-  });
-  useActionToast(manualPrefsState, {
-    successTitle: "Avisos manuales actualizados",
-    errorTitle: "Error al guardar",
-  });
-  useActionToast(teacherNotifState, {
-    successTitle: "Notificaciones docentes guardadas",
-    errorTitle: "Error al guardar",
-  });
-  useActionToast(teacherTriggerState, {
-    successTitle: "Recordatorios docentes procesados",
-    errorTitle: "Error al enviar",
-  });
-  useActionToast(settingsState, {
-    successTitle: "Configuración global guardada",
-    errorTitle: "Error al guardar",
+  >(
+    withActionToast(updateAppSettings, {
+      successTitle: "Configuración global guardada",
+      errorTitle: "Error al guardar",
+    }),
+    {}
+  );
+  const [globalMode, setGlobalMode] = useState<"strict" | "mixed">(
+    settings.default_capacity_mode === "mixed" ? "mixed" : "strict"
+  );
+  const [globalLeadMinutes, setGlobalLeadMinutes] = useState<number>(
+    settings.confirmation_lead_minutes
+  );
+  const globalForm = useForm<{
+    default_capacity_mode: "strict" | "mixed";
+    default_mixed_capacity: string;
+    confirmation_lead_minutes: string;
+    currency: string;
+  }>({
+    mode: "onBlur",
+    reValidateMode: "onChange",
+    defaultValues: {
+      default_capacity_mode:
+        settings.default_capacity_mode === "mixed" ? "mixed" : "strict",
+      default_mixed_capacity: String(settings.default_mixed_capacity),
+      confirmation_lead_minutes: String(settings.confirmation_lead_minutes),
+      currency: settings.currency,
+    },
   });
 
   const tabBtn = (
@@ -285,7 +329,16 @@ export function ConfigAdminClient({
             </div>
 
             <form
-              action={remSettingsAction}
+              noValidate
+              onSubmit={remSettingsForm.handleSubmit((vals) => {
+                const fd = new FormData();
+                fd.set("reminder_dispatch_mode", vals.reminder_dispatch_mode);
+                fd.set(
+                  "confirmation_lead_minutes",
+                  String(vals.confirmation_lead_minutes)
+                );
+                startTransition(() => remSettingsAction(fd));
+              })}
               className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3"
             >
               <div>
@@ -293,8 +346,7 @@ export function ConfigAdminClient({
                   Modalidad de envío
                 </label>
                 <select
-                  name="reminder_dispatch_mode"
-                  defaultValue={settings.reminder_dispatch_mode}
+                  {...remSettingsForm.register("reminder_dispatch_mode")}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="automatic">Automático (cron programado)</option>
@@ -306,20 +358,32 @@ export function ConfigAdminClient({
                   Antelación (en minutos)
                 </label>
                 <input
-                  name="confirmation_lead_minutes"
                   type="number"
-                  min={15}
-                  max={2880}
-                  value={remLeadMinutes}
-                  onChange={(e) => setRemLeadMinutes(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  {...remSettingsForm.register("confirmation_lead_minutes", {
+                    validate: (v) =>
+                      validateIntegerRange(v, 15, 1440, "La antelación"),
+                    onChange: (e) => setRemLeadMinutes(Number(e.target.value)),
+                  })}
+                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(
+                      remSettingsForm.formState.errors.confirmation_lead_minutes
+                    )
+                  )}`}
                 />
-                <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                  Equivale a: {formatMinutesWithHours(remLeadMinutes)} antes del
-                  turno
-                </p>
+                <FieldError
+                  message={
+                    remSettingsForm.formState.errors.confirmation_lead_minutes
+                      ?.message
+                  }
+                />
+                {!remSettingsForm.formState.errors.confirmation_lead_minutes ? (
+                  <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                    Equivale a: {formatMinutesWithHours(remLeadMinutes)} antes del
+                    turno
+                  </p>
+                ) : null}
               </div>
-              <div className="flex items-end">
+              <div className="flex items-start sm:pt-5">
                 <button
                   type="submit"
                   disabled={isSavingRem}
@@ -649,15 +713,54 @@ export function ConfigAdminClient({
             una configuración individual.
           </p>
 
-          <form action={settingsAction} className="mt-5 space-y-4">
+          <form
+            noValidate
+            onSubmit={globalForm.handleSubmit((vals) => {
+              const fd = new FormData();
+              fd.set("default_capacity_mode", vals.default_capacity_mode);
+              const rawCap = Number(vals.default_mixed_capacity);
+              const safeCap =
+                vals.default_capacity_mode === "strict"
+                  ? Number.isInteger(rawCap) && rawCap >= 1 && rawCap <= 20
+                    ? rawCap
+                    : 1
+                  : rawCap;
+              fd.set("default_mixed_capacity", String(safeCap));
+              fd.set(
+                "confirmation_lead_minutes",
+                String(vals.confirmation_lead_minutes)
+              );
+              fd.set("currency", vals.currency);
+              fd.set("timezone", settings.timezone);
+              startTransition(() => settingsAction(fd));
+            })}
+            className="mt-5 space-y-4"
+          >
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Modalidad global
                 </label>
                 <select
-                  name="default_capacity_mode"
-                  defaultValue={settings.default_capacity_mode}
+                  {...globalForm.register("default_capacity_mode", {
+                    onChange: (e) => {
+                      const nextMode =
+                        e.target.value === "mixed" ? "mixed" : "strict";
+                      setGlobalMode(nextMode);
+                      if (nextMode === "strict") {
+                        globalForm.clearErrors("default_mixed_capacity");
+                      } else {
+                        const cur = Number(
+                          globalForm.getValues("default_mixed_capacity")
+                        );
+                        if (!Number.isFinite(cur) || cur < 2) {
+                          globalForm.setValue("default_mixed_capacity", "2", {
+                            shouldValidate: true,
+                          });
+                        }
+                      }
+                    },
+                  })}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="strict">Estricta (1 alumno / mismo grupo)</option>
@@ -666,48 +769,95 @@ export function ConfigAdminClient({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Cupo mixto por defecto
+                  {globalMode === "strict"
+                    ? "Cupo en modo Estricto"
+                    : "Cupo mixto por defecto"}
                 </label>
-                <input
-                  name="default_mixed_capacity"
-                  type="number"
-                  min={2}
-                  max={15}
-                  defaultValue={settings.default_mixed_capacity}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
+                {globalMode === "strict" ? (
+                  <input
+                    key="strict-cap"
+                    type="number"
+                    disabled
+                    value={1}
+                    readOnly
+                    className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 opacity-60"
+                  />
+                ) : (
+                  <input
+                    key="mixed-cap"
+                    type="number"
+                    {...globalForm.register("default_mixed_capacity", {
+                      validate: (v) =>
+                        validateIntegerRange(v, 2, 20, "El cupo mixto"),
+                    })}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                      Boolean(globalForm.formState.errors.default_mixed_capacity)
+                    )}`}
+                  />
+                )}
+                {globalMode === "strict" ? (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Fijo en 1 alumno (o mismo grupo/tema). Cambiá a Mixta para
+                    configurar 2 a 20.
+                  </p>
+                ) : (
+                  <FieldError
+                    message={
+                      globalForm.formState.errors.default_mixed_capacity
+                        ?.message
+                    }
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Antelación recordatorio alumno (min)
                 </label>
                 <input
-                  name="confirmation_lead_minutes"
                   type="number"
-                  min={15}
-                  max={2880}
-                  defaultValue={settings.confirmation_lead_minutes}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...globalForm.register("confirmation_lead_minutes", {
+                    validate: (v) =>
+                      validateIntegerRange(v, 15, 1440, "La antelación"),
+                    onChange: (e) =>
+                      setGlobalLeadMinutes(Number(e.target.value)),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(
+                      globalForm.formState.errors.confirmation_lead_minutes
+                    )
+                  )}`}
                 />
+                <FieldError
+                  message={
+                    globalForm.formState.errors.confirmation_lead_minutes
+                      ?.message
+                  }
+                />
+                {!globalForm.formState.errors.confirmation_lead_minutes ? (
+                  <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                    Equivale a: {formatMinutesWithHours(globalLeadMinutes)}
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Moneda
                 </label>
                 <input
-                  name="currency"
                   type="text"
-                  defaultValue={settings.currency}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  {...globalForm.register("currency", {
+                    validate: (v) =>
+                      validateShortText(v, 2, 10, "La moneda"),
+                  })}
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                    Boolean(globalForm.formState.errors.currency)
+                  )}`}
+                />
+                <FieldError
+                  message={globalForm.formState.errors.currency?.message}
                 />
               </div>
             </div>
-
-            <input
-              type="hidden"
-              name="timezone"
-              value={settings.timezone}
-            />
 
             <button
               type="submit"
@@ -871,6 +1021,7 @@ export function ConfigAdminClient({
         formAction={async () => {
           await clearNotificationLogsByAdmin();
           setConfirmClearLogs(false);
+          toast.success("Historial de notificaciones limpiado");
         }}
       />
 

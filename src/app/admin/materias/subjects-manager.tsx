@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import type { Database } from "@/types/database.types";
-import { useActionToast } from "@/lib/use-action-toast";
+import { withActionToast } from "@/lib/use-action-toast";
 import {
   createSubject,
   renameSubject,
@@ -14,14 +14,16 @@ import {
 type SubjectRow = Database["public"]["Tables"]["subjects"]["Row"];
 
 export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
-  const [state, formAction, isPending] = useActionState<
+  const [, formAction, isPending] = useActionState<
     SubjectActionResult,
     FormData
-  >(createSubject, {});
-  useActionToast(state, {
-    successTitle: "Materia agregada",
-    errorTitle: "No se pudo agregar",
-  });
+  >(
+    withActionToast(createSubject, {
+      successTitle: "Materia agregada",
+      errorTitle: "No se pudo agregar",
+    }),
+    {}
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
 
   return (
@@ -131,7 +133,17 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
                     >
                       Renombrar
                     </button>
-                    <form action={toggleSubjectActive}>
+                    <form
+                      action={async (fd) => {
+                        await toggleSubjectActive(fd);
+                        toast.success(
+                          subject.is_active
+                            ? "Materia desactivada"
+                            : "Materia reactivada",
+                          { description: subject.name }
+                        );
+                      }}
+                    >
                       <input type="hidden" name="id" value={subject.id} />
                       <input
                         type="hidden"

@@ -205,6 +205,7 @@ export async function updateAppSettings(
   }
 
   revalidatePath("/admin/horarios");
+  revalidatePath("/admin/configuracion");
   revalidatePath("/horarios");
   return { success: "Configuración global guardada correctamente." };
 }

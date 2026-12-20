@@ -41,7 +41,9 @@ export function AppToaster() {
       theme={theme}
       richColors
       closeButton
-      position="top-center"
+      position="bottom-right"
+      offset={20}
+      mobileOffset={{ bottom: 16, left: 16, right: 16 }}
       duration={4500}
       toastOptions={{
         className: "font-sans text-sm shadow-lg",
