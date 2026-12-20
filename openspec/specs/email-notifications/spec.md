@@ -52,3 +52,11 @@ El sistema SHALL permitir configurar la antelación de recordatorios en **minuto
 #### Scenario: Docente envía recordatorios con rango personalizado tras confirmar
 - **WHEN** el Administrador ingresa un rango en minutos (ej. 240 min = 4 horas) o presiona "Enviar recordatorio" sobre una reserva individual
 - **THEN** el sistema muestra la equivalencia en horas y abre un `ConfirmModal` detallando el alcance antes de despachar correos reales
+
+### Requirement: Resolución segura de URL base para enlaces en correos transaccionales
+La función `getAppBaseUrl()` SHALL resolver siempre una URL pública válida en despliegues de Vercel, evitando generar enlaces hacia `localhost` o `127.0.0.1` en producción.
+
+#### Scenario: Despliegue en Vercel sin NEXT_PUBLIC_APP_URL o con localhost accidental
+- **WHEN** el servidor envía un correo transaccional desde Vercel (`VERCEL=1`) y `NEXT_PUBLIC_APP_URL` está ausente o apunta a `localhost` / `127.0.0.1`
+- **THEN** `getAppBaseUrl()` descarta la dirección local y utiliza `https://${VERCEL_PROJECT_PRODUCTION_URL}` (o `https://${VERCEL_URL}` como respaldo)
+- **AND** en entorno local sin `VERCEL=1` conserva `http://localhost:3000` como respaldo por defecto.
