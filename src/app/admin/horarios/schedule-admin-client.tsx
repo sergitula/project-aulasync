@@ -11,6 +11,7 @@ import Link from "next/link";
 import {
   LuBan,
   LuBell,
+  LuCheck,
   LuChevronDown,
   LuCircleX,
   LuFilter,
@@ -2611,49 +2612,50 @@ export function ScheduleAdminClient({
 
               {agendaView === "table" ? (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="font-medium text-slate-600">
-                        Mostrar en celdas:
-                      </span>
-                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={tableCols.name}
-                          onChange={() => toggleTableCol("name")}
-                          className="rounded border-slate-300"
-                        />
-                        Nombre
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={tableCols.subject}
-                          onChange={() => toggleTableCol("subject")}
-                          className="rounded border-slate-300"
-                        />
-                        Materia
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={tableCols.modality}
-                          onChange={() => toggleTableCol("modality")}
-                          className="rounded border-slate-300"
-                        />
-                        Modalidad (Presencial / Virtual)
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={tableCols.groupTopic}
-                          onChange={() => toggleTableCol("groupTopic")}
-                          className="rounded border-slate-300"
-                        />
-                        Grupo / Tema
-                      </label>
-                      <span className="text-[11px] text-slate-400">
-                        (El estado siempre se muestra)
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:px-4 sm:py-2.5">
+                    <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:space-y-0">
+                      <div className="flex items-center justify-between gap-2 sm:justify-start">
+                        <span className="font-medium text-slate-600">
+                          Mostrar en celdas
+                        </span>
+                        <span className="text-[11px] text-slate-400 sm:hidden">
+                          Estado siempre visible
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
+                        {(
+                          [
+                            { key: "name", label: "Nombre" },
+                            { key: "subject", label: "Materia" },
+                            { key: "modality", label: "Modalidad" },
+                            { key: "groupTopic", label: "Grupo / Tema" },
+                          ] as const
+                        ).map((opt) => {
+                          const active = tableCols[opt.key];
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleTableCol(opt.key)}
+                              className={
+                                active
+                                  ? "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors sm:min-h-0 sm:py-1 dark:border-[#6EE7B7]/40 dark:bg-[#6EE7B7]/12 dark:text-[#6EE7B7]"
+                                  : "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 sm:min-h-0 sm:py-1"
+                              }
+                            >
+                              {active ? (
+                                <LuCheck className="h-3.5 w-3.5 shrink-0" />
+                              ) : null}
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <span className="hidden text-[11px] text-slate-400 sm:inline">
+                        (Estado siempre visible)
                       </span>
                     </div>
 
@@ -2706,7 +2708,15 @@ export function ScheduleAdminClient({
                   ) : null}
 
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-                    <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                    <table
+                      className={`w-full border-collapse text-left text-xs ${
+                        tableDates.length <= 2
+                          ? ""
+                          : tableDates.length === 3
+                            ? "min-w-[440px]"
+                            : "min-w-[640px]"
+                      }`}
+                    >
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50">
                           <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">

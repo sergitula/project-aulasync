@@ -10,7 +10,7 @@ import {
   useTransition,
 } from "react";
 import Link from "next/link";
-import { LuInfo, LuMonitor, LuUser } from "react-icons/lu";
+import { LuCheck, LuInfo, LuMonitor, LuUser } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
@@ -714,37 +714,37 @@ export function ScheduleGridClient({
       </div>
 
       {isAuthenticated && myBookings.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
-          <span className="font-medium text-slate-600">
-            Mostrar en mis turnos:
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 text-xs sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:space-y-0 sm:px-4 sm:py-2.5">
+          <span className="block font-medium text-slate-600">
+            Mostrar en mis turnos
           </span>
-          <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-            <input
-              type="checkbox"
-              checked={studentCols.subject}
-              onChange={() => toggleStudentCol("subject")}
-              className="rounded border-slate-300"
-            />
-            Materia
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-            <input
-              type="checkbox"
-              checked={studentCols.modality}
-              onChange={() => toggleStudentCol("modality")}
-              className="rounded border-slate-300"
-            />
-            Modalidad (Presencial / Virtual)
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-slate-800">
-            <input
-              type="checkbox"
-              checked={studentCols.topicGroup}
-              onChange={() => toggleStudentCol("topicGroup")}
-              className="rounded border-slate-300"
-            />
-            Tema / Grupo
-          </label>
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
+            {(
+              [
+                { key: "subject", label: "Materia" },
+                { key: "modality", label: "Modalidad" },
+                { key: "topicGroup", label: "Tema / Grupo" },
+              ] as const
+            ).map((opt) => {
+              const active = studentCols[opt.key];
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleStudentCol(opt.key)}
+                  className={
+                    active
+                      ? "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors sm:min-h-0 sm:py-1 dark:border-[#6EE7B7]/40 dark:bg-[#6EE7B7]/12 dark:text-[#6EE7B7]"
+                      : "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 sm:min-h-0 sm:py-1"
+                  }
+                >
+                  {active ? <LuCheck className="h-3.5 w-3.5 shrink-0" /> : null}
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
