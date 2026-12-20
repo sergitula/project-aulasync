@@ -48,3 +48,10 @@ El bloque "Próximas clases" en `/admin` SHALL mostrar por defecto únicamente l
 #### Scenario: Docente abre /admin con clases de hoy y de mañana
 - **WHEN** el docente ingresa a `/admin`
 - **THEN** el filtro `Solo hoy` está activo por defecto, las clases urgentes de hoy muestran borde y badge rojo `HOY · URGENTE`, y al cambiar a `Todas` se muestran también las de días futuros con color diferenciador.
+
+### Requirement: Pestaña dedicada Historial de notificaciones con filtros en /admin/configuracion
+El apartado `/admin/configuracion` SHALL incluir una pestaña `Historial de notificaciones` a la derecha de `Configuración global` que unifique los correos enviados a alumnos y al docente, con filtros por destinatario, tipo de aviso, estado y buscador.
+
+#### Scenario: Docente filtra el historial unificado de notificaciones
+- **WHEN** el docente abre la pestaña "Historial de notificaciones" y filtra por destinatario "Docente" o "Alumnos", tipo o estado
+- **THEN** se muestran únicamente los registros coincidentes con su etiqueta de destinatario y tipo de aviso.

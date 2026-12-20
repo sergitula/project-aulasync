@@ -1501,6 +1501,9 @@ export function ScheduleAdminClient({
   const [agendaShiftFilter, setAgendaShiftFilter] = useState<
     "all" | "morning" | "afternoon"
   >("all");
+  const [agendaOccupancyFilter, setAgendaOccupancyFilter] = useState<
+    "all" | "with_bookings" | "without_bookings"
+  >("all");
   const [showPastSlots, setShowPastSlots] = useState(false);
   const [agendaWeekPage, setAgendaWeekPage] = useState(0);
   const [selectedTableSlotId, setSelectedTableSlotId] = useState<string | null>(
@@ -1558,9 +1561,31 @@ export function ScheduleAdminClient({
   const hiddenPastCount = slots.length - nonPastSlots.length;
 
   const visibleSlots = useMemo(() => {
-    if (agendaShiftFilter === "all") return nonPastSlots;
-    return nonPastSlots.filter((s) => s.shift === agendaShiftFilter);
-  }, [nonPastSlots, agendaShiftFilter]);
+    return nonPastSlots.filter((s) => {
+      if (agendaShiftFilter !== "all" && s.shift !== agendaShiftFilter) {
+        return false;
+      }
+      if (agendaOccupancyFilter !== "all") {
+        const hasRelevantBooking = s.bookings.some(
+          (b) =>
+            b.status === "booked" ||
+            b.status === "confirmed" ||
+            (showPastSlots &&
+              (b.status === "taught" || b.status === "not_taught"))
+        );
+        if (agendaOccupancyFilter === "with_bookings" && !hasRelevantBooking) {
+          return false;
+        }
+        if (
+          agendaOccupancyFilter === "without_bookings" &&
+          (hasRelevantBooking || s.is_blocked)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [nonPastSlots, agendaShiftFilter, agendaOccupancyFilter, showPastSlots]);
 
   const groupedSlots = useMemo(() => {
     return visibleSlots.reduce<Record<string, AdminSlotWithBookings[]>>(
@@ -2045,97 +2070,145 @@ export function ScheduleAdminClient({
             </section>
           ) : null}
 
+          {slots.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  {(
+                    [
+                      { id: "all", label: "Todos" },
+                      { id: "morning", label: "Mañana" },
+                      { id: "afternoon", label: "Tarde" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAgendaShiftFilter(opt.id)}
+                      className={
+                        agendaShiftFilter === opt.id
+                          ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
+                          : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  {(
+                    [
+                      { id: "all", label: "Todos" },
+                      { id: "with_bookings", label: "Con reservas" },
+                      { id: "without_bookings", label: "Sin reservas" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAgendaOccupancyFilter(opt.id)}
+                      className={
+                        agendaOccupancyFilter === opt.id
+                          ? "rounded-md bg-[#0F766E] px-2.5 py-1 text-xs font-medium text-white"
+                          : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {hiddenPastCount > 0 || showPastSlots ? (
+                  <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={showPastSlots}
+                      onChange={(e) => setShowPastSlots(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    Mostrar turnos pasados
+                    {hiddenPastCount > 0 && !showPastSlots
+                      ? ` (${hiddenPastCount} ocultos)`
+                      : ""}
+                  </label>
+                ) : null}
+              </div>
+
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAgendaView("list")}
+                  className={
+                    agendaView === "list"
+                      ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                      : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  }
+                >
+                  Vista Lista
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAgendaView("table")}
+                  className={
+                    agendaView === "table"
+                      ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                      : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                  }
+                >
+                  Vista Tabla
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {Object.keys(groupedSlots).length === 0 ? (
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600">
-              <p>
-                No hay franjas futuras generadas para los próximos 21 días.
-                Configurá tu{" "}
-                <button
-                  type="button"
-                  onClick={() => setTab("templates")}
-                  className="font-semibold text-[#1E3A8A] hover:underline"
-                >
-                  Plantilla semanal
-                </button>{" "}
-                y generá tus turnos automáticamente, o creá una franja puntual
-                arriba.
-              </p>
-              {hiddenPastCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowPastSlots(true)}
-                  className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  Mostrar {hiddenPastCount} turno(s) ya pasado(s)
-                </button>
-              ) : null}
+              {agendaOccupancyFilter !== "all" || agendaShiftFilter !== "all" ? (
+                <div className="space-y-2">
+                  <p>
+                    No hay turnos que coincidan con los filtros seleccionados.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAgendaShiftFilter("all");
+                      setAgendaOccupancyFilter("all");
+                    }}
+                    className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Limpiar filtros
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p>
+                    No hay franjas futuras generadas para los próximos 21 días.
+                    Configurá tu{" "}
+                    <button
+                      type="button"
+                      onClick={() => setTab("templates")}
+                      className="font-semibold text-[#1E3A8A] hover:underline"
+                    >
+                      Plantilla semanal
+                    </button>{" "}
+                    y generá tus turnos automáticamente, o creá una franja
+                    puntual arriba.
+                  </p>
+                  {hiddenPastCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowPastSlots(true)}
+                      className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Mostrar {hiddenPastCount} turno(s) ya pasado(s)
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                    {(
-                      [
-                        { id: "all", label: "Todos" },
-                        { id: "morning", label: "Mañana" },
-                        { id: "afternoon", label: "Tarde" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setAgendaShiftFilter(opt.id)}
-                        className={
-                          agendaShiftFilter === opt.id
-                            ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
-                            : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                        }
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  {hiddenPastCount > 0 || showPastSlots ? (
-                    <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={showPastSlots}
-                        onChange={(e) => setShowPastSlots(e.target.checked)}
-                        className="rounded border-slate-300"
-                      />
-                      Mostrar turnos pasados
-                      {hiddenPastCount > 0 && !showPastSlots
-                        ? ` (${hiddenPastCount} ocultos)`
-                        : ""}
-                    </label>
-                  ) : null}
-                </div>
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setAgendaView("list")}
-                    className={
-                      agendaView === "list"
-                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
-                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                    }
-                  >
-                    Vista Lista
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAgendaView("table")}
-                    className={
-                      agendaView === "table"
-                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
-                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                    }
-                  >
-                    Vista Tabla
-                  </button>
-                </div>
-              </div>
 
               {agendaView === "table" ? (
                 <div className="space-y-4">

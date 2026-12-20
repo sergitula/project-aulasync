@@ -1,8 +1,8 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { LuBell, LuClock, LuMail, LuSettings } from "react-icons/lu";
+import { LuBell, LuClock, LuHistory, LuMail, LuSettings } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import type { Database } from "@/types/database.types";
@@ -35,6 +35,69 @@ function formatMinutesWithHours(minutes: number): string {
   return `${safe} min (${formatDurationMinutes(safe)})`;
 }
 
+function getNotificationTypeMeta(type: string): {
+  recipient: "teacher" | "student";
+  category:
+    | "reminders"
+    | "suspensions"
+    | "booking_changes"
+    | "manual_admin"
+    | "ledger"
+    | "other";
+  label: string;
+} {
+  switch (type) {
+    case "teacher_booking_change":
+      return {
+        recipient: "teacher",
+        category: "booking_changes",
+        label: "Cambio / cancelación de turno",
+      };
+    case "teacher_class_reminder":
+      return {
+        recipient: "teacher",
+        category: "reminders",
+        label: "Recordatorio previo docente",
+      };
+    case "confirmation_reminder":
+      return {
+        recipient: "student",
+        category: "reminders",
+        label: "Recordatorio de confirmación",
+      };
+    case "slot_suspended":
+      return {
+        recipient: "student",
+        category: "suspensions",
+        label: "Suspensión de turno",
+      };
+    case "admin_added_booking":
+      return {
+        recipient: "student",
+        category: "manual_admin",
+        label: "Inscripción manual",
+      };
+    case "admin_removed_booking":
+      return {
+        recipient: "student",
+        category: "manual_admin",
+        label: "Baja manual de turno",
+      };
+    case "ledger_voided":
+      return {
+        recipient: "student",
+        category: "ledger",
+        label: "Ajuste en cuenta corriente",
+      };
+    default:
+      return {
+        recipient: type.startsWith("teacher_") ? "teacher" : "student",
+        category: "other",
+        label: type,
+      };
+  }
+}
+
 export function ConfigAdminClient({
   settings,
   notificationLogs,
@@ -44,7 +107,35 @@ export function ConfigAdminClient({
   notificationLogs: NotificationLogRow[];
   emailProvider: string;
 }) {
-  const [tab, setTab] = useState<"students" | "teacher" | "general">("students");
+  const [tab, setTab] = useState<
+    "students" | "teacher" | "general" | "history"
+  >("students");
+  const [histRecipient, setHistRecipient] = useState<
+    "all" | "student" | "teacher"
+  >("all");
+  const [histCategory, setHistCategory] = useState<string>("all");
+  const [histStatus, setHistStatus] = useState<"all" | "sent" | "error">("all");
+  const [histQuery, setHistQuery] = useState("");
+
+  const filteredLogs = useMemo(() => {
+    const q = histQuery.trim().toLowerCase();
+    return notificationLogs.filter((log) => {
+      const meta = getNotificationTypeMeta(log.notification_type);
+      if (histRecipient !== "all" && meta.recipient !== histRecipient) {
+        return false;
+      }
+      if (histCategory !== "all" && meta.category !== histCategory) {
+        return false;
+      }
+      if (histStatus === "sent" && log.status !== "sent") return false;
+      if (histStatus === "error" && log.status === "sent") return false;
+      if (q) {
+        const hay = `${log.recipient_email} ${log.subject} ${meta.label}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [notificationLogs, histRecipient, histCategory, histStatus, histQuery]);
 
   // Notificaciones a alumnos
   const [remSettingsState, remSettingsAction, isSavingRem] = useActionState<
@@ -110,7 +201,7 @@ export function ConfigAdminClient({
   >(updateAppSettings, {});
 
   const tabBtn = (
-    id: "students" | "teacher" | "general",
+    id: "students" | "teacher" | "general" | "history",
     label: string,
     Icon: typeof LuMail
   ) => (
@@ -134,6 +225,11 @@ export function ConfigAdminClient({
         {tabBtn("students", "Notificaciones a alumnos", LuMail)}
         {tabBtn("teacher", "Notificaciones al docente", LuBell)}
         {tabBtn("general", "Configuración global", LuSettings)}
+        {tabBtn(
+          "history",
+          `Historial de notificaciones (${notificationLogs.length})`,
+          LuHistory
+        )}
       </div>
 
       {/* TAB 1: NOTIFICACIONES A ALUMNOS */}
@@ -355,58 +451,6 @@ export function ConfigAdminClient({
                 <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code>.
               </p>
             </div>
-          </section>
-
-          {/* Historial de correos */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
-                Historial reciente de correos ({notificationLogs.length})
-              </h2>
-              {notificationLogs.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearLogs(true)}
-                  className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                >
-                  Limpiar historial
-                </button>
-              ) : null}
-            </div>
-
-            {notificationLogs.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">
-                Todavía no hay correos registrados en el historial.
-              </p>
-            ) : (
-              <ul className="mt-4 divide-y divide-slate-100 text-xs">
-                {notificationLogs.map((log) => (
-                  <li
-                    key={log.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900">
-                        {log.subject}
-                      </p>
-                      <p className="text-slate-500">
-                        Para: {log.recipient_email} ·{" "}
-                        {new Date(log.created_at).toLocaleString("es-AR")}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                        log.status === "sent"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-[#6EE7B7]"
-                          : "bg-red-50 text-red-700"
-                      }`}
-                    >
-                      {log.status === "sent" ? "Enviado" : log.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
         </div>
       ) : null}
@@ -699,6 +743,147 @@ export function ConfigAdminClient({
               {isSavingSettings ? "Guardando..." : "Guardar configuración"}
             </button>
           </form>
+        </section>
+      ) : null}
+
+      {/* TAB 4: HISTORIAL UNIFICADO DE NOTIFICACIONES */}
+      {tab === "history" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Historial de notificaciones ({filteredLogs.length} de{" "}
+                {notificationLogs.length})
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Reúne los últimos 100 correos enviados tanto a alumnos como al
+                docente.
+              </p>
+            </div>
+            {notificationLogs.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClearLogs(true)}
+                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+              >
+                Limpiar historial
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+              {(
+                [
+                  { id: "all", label: "Todos" },
+                  { id: "student", label: "Alumnos" },
+                  { id: "teacher", label: "Docente" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setHistRecipient(opt.id)}
+                  className={
+                    histRecipient === opt.id
+                      ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 font-semibold text-white"
+                      : "rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900"
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={histCategory}
+              onChange={(e) => setHistCategory(e.target.value)}
+              aria-label="Filtrar por tipo de notificación"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="all">Todos los tipos</option>
+              <option value="reminders">Recordatorios</option>
+              <option value="suspensions">Suspensiones</option>
+              <option value="booking_changes">Cambios / cancelaciones</option>
+              <option value="manual_admin">Inscripción / baja manual</option>
+              <option value="ledger">Cuenta corriente</option>
+            </select>
+
+            <select
+              value={histStatus}
+              onChange={(e) =>
+                setHistStatus(e.target.value as "all" | "sent" | "error")
+              }
+              aria-label="Filtrar por estado"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="all">Todos los estados</option>
+              <option value="sent">Enviados</option>
+              <option value="error">Con error / omitidos</option>
+            </select>
+
+            <input
+              type="search"
+              value={histQuery}
+              onChange={(e) => setHistQuery(e.target.value)}
+              placeholder="Buscar por correo o asunto..."
+              className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+            />
+          </div>
+
+          {filteredLogs.length === 0 ? (
+            <p className="mt-6 text-center text-sm text-slate-500">
+              {notificationLogs.length === 0
+                ? "Todavía no hay correos registrados en el historial."
+                : "No hay notificaciones que coincidan con esos filtros."}
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-slate-100 text-xs">
+              {filteredLogs.map((log) => {
+                const meta = getNotificationTypeMeta(log.notification_type);
+                return (
+                  <li
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={
+                            meta.recipient === "teacher"
+                              ? "rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                              : "rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                          }
+                        >
+                          {meta.recipient === "teacher" ? "Docente" : "Alumno"}
+                        </span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          {meta.label}
+                        </span>
+                        <p className="truncate font-medium text-slate-900">
+                          {log.subject}
+                        </p>
+                      </div>
+                      <p className="text-slate-500">
+                        Para: {log.recipient_email} ·{" "}
+                        {new Date(log.created_at).toLocaleString("es-AR")}
+                        {log.error_message ? ` · Error: ${log.error_message}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-semibold ${
+                        log.status === "sent"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-[#6EE7B7]"
+                          : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {log.status === "sent" ? "Enviado" : log.status}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       ) : null}
 

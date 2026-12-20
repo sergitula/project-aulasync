@@ -34,3 +34,10 @@ Por defecto, inscribir manualmente o quitar a un alumno de un turno SHALL NOT en
 #### Scenario: Switches desactivados por defecto y activables de forma independiente
 - **WHEN** el docente accede a `/admin/configuracion` en la pestaña "Notificaciones a alumnos"
 - **THEN** visualiza dos casillas independientes ("Notificar al inscribir manualmente" y "Notificar al quitar de un turno"), desactivadas por defecto, cuya configuración controla el envío de correos al ejecutar dichas acciones.
+
+### Requirement: Filtro de turnos con reservas y sin reservas en Agenda docente
+La barra de filtros de `/admin/horarios` SHALL incluir un selector `Todos | Con reservas | Sin reservas` que filtre dinámicamente tanto la Vista Lista como la Vista Tabla y actualice el contador visible de la pestaña.
+
+#### Scenario: Docente filtra únicamente turnos con reservas
+- **WHEN** el docente selecciona "Con reservas" en `/admin/horarios`
+- **THEN** tanto en Vista Lista como en Vista Tabla se muestran únicamente las franjas que contienen reservas, ocultando las franjas vacías.

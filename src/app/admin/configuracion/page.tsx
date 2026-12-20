@@ -16,7 +16,7 @@ async function AdminConfigContent() {
       .from("notification_logs")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(25),
+      .limit(100),
   ]);
 
   const effectiveSettings = settingsRes.data ?? {

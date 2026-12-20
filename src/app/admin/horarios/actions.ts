@@ -1251,6 +1251,15 @@ export async function addStudentToSlotByAdmin(
           html: mail.html,
           text: mail.text,
         });
+        await supabase.from("notification_logs").insert({
+          notification_type: "admin_added_booking",
+          student_id: studentId,
+          recipient_email: studentRow.email,
+          subject: mail.subject,
+          status: res.status,
+          provider: res.provider ?? null,
+          error_message: res.errorMessage ?? null,
+        });
         notified = res.status === "sent";
       }
     }
@@ -1373,6 +1382,15 @@ export async function removeStudentBookingSessionByAdmin(
         subject: mail.subject,
         html: mail.html,
         text: mail.text,
+      });
+      await supabase.from("notification_logs").insert({
+        notification_type: "admin_removed_booking",
+        session_group_id: sessionGroupId,
+        recipient_email: student.email,
+        subject: mail.subject,
+        status: res.status,
+        provider: res.provider ?? null,
+        error_message: res.errorMessage ?? null,
       });
       notified = res.status === "sent";
     }
