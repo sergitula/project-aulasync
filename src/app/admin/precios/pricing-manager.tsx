@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
+import { ToggleChip } from "@/components/toggle-chip";
 import { withActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
@@ -482,15 +483,13 @@ export function PricingManager({
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-            <input
-              type="checkbox"
-              {...createForm.register("is_default_base_rate")}
-              className="rounded border-slate-300"
-            />
+          <ToggleChip
+            variant="card"
+            {...createForm.register("is_default_base_rate")}
+          >
             Usar como tarifa base sugerida por hora al marcar clases como
             &quot;Dictada&quot;
-          </label>
+          </ToggleChip>
 
           <button
             type="submit"

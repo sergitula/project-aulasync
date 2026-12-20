@@ -6,6 +6,7 @@ import { LuBell, LuClock, LuHistory, LuMail, LuSettings } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
+import { ToggleChip } from "@/components/toggle-chip";
 import type { Database } from "@/types/database.types";
 import { formatDurationMinutes } from "@/lib/date-utils";
 import { withActionToast } from "@/lib/use-action-toast";
@@ -411,34 +412,26 @@ export function ConfigAdminClient({
                 </p>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-800">
-                <input
-                  type="checkbox"
-                  name="notify_student_on_admin_add"
-                  defaultChecked={settings.notify_student_on_admin_add}
-                  className="mt-0.5 rounded border-slate-300"
-                />
-                <span>
-                  <strong className="font-semibold">
-                    Notificar al alumno al inscribirlo manualmente a un turno
-                  </strong>
-                </span>
-              </label>
+              <ToggleChip
+                variant="card"
+                name="notify_student_on_admin_add"
+                defaultChecked={settings.notify_student_on_admin_add}
+              >
+                <strong className="font-semibold">
+                  Notificar al alumno al inscribirlo manualmente a un turno
+                </strong>
+              </ToggleChip>
 
-              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-800">
-                <input
-                  type="checkbox"
-                  name="notify_student_on_admin_remove"
-                  defaultChecked={settings.notify_student_on_admin_remove}
-                  className="mt-0.5 rounded border-slate-300"
-                />
-                <span>
-                  <strong className="font-semibold">
-                    Notificar al alumno al quitarlo / eliminar su reserva de un
-                    turno
-                  </strong>
-                </span>
-              </label>
+              <ToggleChip
+                variant="card"
+                name="notify_student_on_admin_remove"
+                defaultChecked={settings.notify_student_on_admin_remove}
+              >
+                <strong className="font-semibold">
+                  Notificar al alumno al quitarlo / eliminar su reserva de un
+                  turno
+                </strong>
+              </ToggleChip>
 
               <button
                 type="submit"
@@ -577,40 +570,34 @@ export function ConfigAdminClient({
             </div>
 
             <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  {...teacherForm.register("teacher_notify_on_booking_changes")}
-                  className="mt-0.5 rounded border-slate-300"
-                />
-                <span>
-                  <strong className="block font-semibold">
-                    Aviso instantáneo ante reservas o cancelaciones
-                  </strong>
-                  <span className="text-xs text-slate-600">
-                    Envía un correo inmediato cada vez que un alumno reserva,
-                    cancela desde Mis clases o rechaza desde el enlace de
-                    confirmación (confirmado o no).
-                  </span>
+              <ToggleChip
+                variant="card"
+                {...teacherForm.register("teacher_notify_on_booking_changes")}
+                labelClassName="text-sm"
+              >
+                <strong className="block font-semibold">
+                  Aviso instantáneo ante reservas o cancelaciones
+                </strong>
+                <span className="text-xs text-slate-600">
+                  Envía un correo inmediato cada vez que un alumno reserva,
+                  cancela desde Mis clases o rechaza desde el enlace de
+                  confirmación (confirmado o no).
                 </span>
-              </label>
+              </ToggleChip>
 
-              <label className="flex cursor-pointer items-start gap-2.5 border-t border-slate-200 pt-3 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  {...teacherForm.register("teacher_reminder_enabled")}
-                  className="mt-0.5 rounded border-slate-300"
-                />
-                <span>
-                  <strong className="block font-semibold">
-                    Recordatorio previo antes de iniciar cada clase
-                  </strong>
-                  <span className="text-xs text-slate-600">
-                    Te avisa por correo antes del inicio de cada clase con el
-                    alumno, materia, modalidad y estado de confirmación.
-                  </span>
+              <ToggleChip
+                variant="card"
+                {...teacherForm.register("teacher_reminder_enabled")}
+                labelClassName="text-sm"
+              >
+                <strong className="block font-semibold">
+                  Recordatorio previo antes de iniciar cada clase
+                </strong>
+                <span className="text-xs text-slate-600">
+                  Te avisa por correo antes del inicio de cada clase con el
+                  alumno, materia, modalidad y estado de confirmación.
                 </span>
-              </label>
+              </ToggleChip>
 
               <div className="pl-6">
                 <label className="block text-xs font-medium text-slate-700">

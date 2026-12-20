@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
+import { ToggleChip } from "@/components/toggle-chip";
 import { withActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
@@ -629,25 +630,18 @@ function BookingRowItem({
                 {effectiveBlocks.map((blk) => {
                   const checked = selectedBlockIds.includes(blk.bookingId);
                   return (
-                    <label
+                    <ToggleChip
                       key={blk.bookingId}
-                      className={
-                        checked
-                          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-teal-300 bg-teal-50 px-2 py-1 text-[11px] font-medium text-teal-900"
-                          : "inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-500 line-through"
-                      }
+                      variant="pill"
+                      checked={checked}
+                      onChange={() => toggleBlock(blk.bookingId)}
+                      labelClassName={checked ? "" : "line-through opacity-75"}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleBlock(blk.bookingId)}
-                        className="rounded border-slate-300"
-                      />
-                      <span className="font-mono">
+                      <span className="font-mono text-[11px]">
                         {formatTimeShort(blk.startTime)}–
                         {formatTimeShort(blk.endTime)}
                       </span>
-                    </label>
+                    </ToggleChip>
                   );
                 })}
               </div>
@@ -935,6 +929,7 @@ function AdminSlotCard({
   const [showBlockForm, setShowBlockForm] = useState(false);
   const [showCapacityForm, setShowCapacityForm] = useState(false);
   const [showForceDelete, setShowForceDelete] = useState(false);
+  const [forceDeleteConfirmed, setForceDeleteConfirmed] = useState(false);
   const [confirmDeleteEmptyOpen, setConfirmDeleteEmptyOpen] = useState(false);
   const [isDeletingEmpty, startDeleteEmpty] = useTransition();
   const [revertTarget, setRevertTarget] = useState<{
@@ -1473,16 +1468,14 @@ function AdminSlotCard({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-700">
-            <input
-              type="checkbox"
-              name="is_exception"
-              defaultChecked={activeBookings.length > 0}
-              className="rounded border-slate-300"
-            />
+          <ToggleChip
+            variant="card"
+            name="is_exception"
+            defaultChecked={activeBookings.length > 0}
+          >
             Agregar como excepción manual (alumno de imprevisto aunque la franja
             esté ocupada o completa)
-          </label>
+          </ToggleChip>
 
           <div className="flex gap-2">
             <button
@@ -1604,20 +1597,20 @@ function AdminSlotCard({
             inscriptos. Si querés avisarles automáticamente con horarios
             alternativos, usá el botón <strong>Bloquear</strong>.
           </p>
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-red-900">
-            <input
-              type="checkbox"
-              name="confirm_skip_email"
-              required
-              className="rounded border-red-300"
-            />
+          <ToggleChip
+            variant="card"
+            tone="danger"
+            name="confirm_skip_email"
+            checked={forceDeleteConfirmed}
+            onChange={(e) => setForceDeleteConfirmed(e.target.checked)}
+          >
             Entiendo que se omitirá la notificación por correo y quiero eliminar
             este turno de todas formas.
-          </label>
+          </ToggleChip>
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={isForceDeleting}
+              disabled={isForceDeleting || !forceDeleteConfirmed}
               className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
             >
               {isForceDeleting
@@ -1626,7 +1619,10 @@ function AdminSlotCard({
             </button>
             <button
               type="button"
-              onClick={() => setShowForceDelete(false)}
+              onClick={() => {
+                setShowForceDelete(false);
+                setForceDeleteConfirmed(false);
+              }}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
             >
               Cancelar
@@ -2436,18 +2432,16 @@ export function ScheduleAdminClient({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     {hiddenPastCount > 0 || showPastSlots ? (
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={showPastSlots}
-                          onChange={(e) => setShowPastSlots(e.target.checked)}
-                          className="rounded border-slate-300"
-                        />
+                      <ToggleChip
+                        variant="pill"
+                        checked={showPastSlots}
+                        onChange={(e) => setShowPastSlots(e.target.checked)}
+                      >
                         Mostrar pasados
                         {hiddenPastCount > 0 && !showPastSlots
                           ? ` (${hiddenPastCount})`
                           : ""}
-                      </label>
+                      </ToggleChip>
                     ) : (
                       <span />
                     )}
@@ -2519,18 +2513,16 @@ export function ScheduleAdminClient({
                   </div>
 
                   {hiddenPastCount > 0 || showPastSlots ? (
-                    <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={showPastSlots}
-                        onChange={(e) => setShowPastSlots(e.target.checked)}
-                        className="rounded border-slate-300"
-                      />
+                    <ToggleChip
+                      variant="pill"
+                      checked={showPastSlots}
+                      onChange={(e) => setShowPastSlots(e.target.checked)}
+                    >
                       Mostrar turnos pasados
                       {hiddenPastCount > 0 && !showPastSlots
                         ? ` (${hiddenPastCount} ocultos)`
                         : ""}
-                    </label>
+                    </ToggleChip>
                   ) : null}
                 </div>
 
@@ -2965,19 +2957,16 @@ export function ScheduleAdminClient({
                 </span>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {WEEKDAY_ORDER.map((dayIdx) => (
-                    <label
+                    <ToggleChip
                       key={dayIdx}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-100"
+                      variant="pill"
+                      name="days"
+                      value={dayIdx}
+                      defaultChecked={dayIdx >= 1 && dayIdx <= 5}
+                      labelClassName="px-3 py-1.5 text-sm"
                     >
-                      <input
-                        type="checkbox"
-                        name="days"
-                        value={dayIdx}
-                        defaultChecked={dayIdx >= 1 && dayIdx <= 5}
-                        className="rounded border-slate-300"
-                      />
-                      <span>{DAY_OF_WEEK_LABELS[dayIdx]}</span>
-                    </label>
+                      {DAY_OF_WEEK_LABELS[dayIdx]}
+                    </ToggleChip>
                   ))}
                 </div>
               </div>
