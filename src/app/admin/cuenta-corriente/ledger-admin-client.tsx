@@ -6,6 +6,7 @@ import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
+import { ToggleChip } from "@/components/toggle-chip";
 import { formatCurrency } from "@/lib/format-currency";
 import { withActionToast } from "@/lib/use-action-toast";
 import {
@@ -911,18 +912,14 @@ export function LedgerAdminClient({
                 />
               </div>
               {voidStudent?.email ? (
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    name="notify_student"
-                    defaultChecked={!voidIsCharge}
-                    className="rounded border-slate-300"
-                  />
-                  <span>
-                    Notificar por correo a {voidStudent.email} sobre esta
-                    anulación
-                  </span>
-                </label>
+                <ToggleChip
+                  variant="card"
+                  name="notify_student"
+                  defaultChecked={!voidIsCharge}
+                >
+                  Notificar por correo a {voidStudent.email} sobre esta
+                  anulación
+                </ToggleChip>
               ) : null}
             </div>
           </ConfirmModal>

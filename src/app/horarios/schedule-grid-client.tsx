@@ -13,6 +13,7 @@ import Link from "next/link";
 import { LuCheck, LuInfo, LuMonitor, LuUser } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { ToggleChip } from "@/components/toggle-chip";
 import type { Database } from "@/types/database.types";
 import { useActionToast } from "@/lib/use-action-toast";
 import {
@@ -390,17 +391,17 @@ function SlotBookingForm({
           </div>
 
           {currentSlots.length >= 2 && subjects.length >= 2 ? (
-            <div className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={splitSubjects}
-                  onChange={(e) => setSplitSubjects(e.target.checked)}
-                  className="rounded border-slate-300"
-                />
-                Combinar más de una materia en esta sesión (elegir materia por
-                tramo)
-              </label>
+            <div className="space-y-2.5">
+              <ToggleChip
+                variant="card"
+                checked={splitSubjects}
+                onChange={(e) => setSplitSubjects(e.target.checked)}
+              >
+                <span className="font-medium">
+                  Combinar más de una materia en esta sesión (elegir materia por
+                  tramo)
+                </span>
+              </ToggleChip>
 
               {splitSubjects ? (
                 <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -811,7 +812,15 @@ export function ScheduleGridClient({
           ) : null}
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+            <table
+              className={`w-full border-collapse text-left text-xs ${
+                tableDates.length <= 2
+                  ? ""
+                  : tableDates.length === 3
+                    ? "min-w-[440px]"
+                    : "min-w-[640px]"
+              }`}
+            >
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50">
                   <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
