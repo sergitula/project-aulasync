@@ -429,18 +429,18 @@ async function AdminDashboardContent() {
         </div>
 
         {/* 6 KPIs clave */}
-        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <section className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
           <Link
             href="/admin/horarios"
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/40 sm:p-5"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-emerald-500/40 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
                 Clases de hoy
               </p>
-              <LuCalendarDays className="h-4 w-4 text-emerald-600 dark:text-[#6EE7B7]" />
+              <LuCalendarDays className="h-4 w-4 shrink-0 text-emerald-600 dark:text-[#6EE7B7]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">
+            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
               {todaySessions.length}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -452,15 +452,15 @@ async function AdminDashboardContent() {
 
           <Link
             href="/admin/horarios"
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/40 sm:p-5"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-emerald-500/40 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
                 Disponibilidad (próx. 7 días)
               </p>
-              <LuClock className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              <LuClock className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">
+            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
               {formatHoursCompact(upcomingTotalMinutes)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -471,15 +471,15 @@ async function AdminDashboardContent() {
 
           <Link
             href="/admin/horarios"
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/40 sm:p-5"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-emerald-500/40 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
                 Dictadas este mes
               </p>
-              <LuCircleCheck className="h-4 w-4 text-emerald-600 dark:text-[#6EE7B7]" />
+              <LuCircleCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-[#6EE7B7]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">
+            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
               {taughtMonthSessionsCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -489,15 +489,15 @@ async function AdminDashboardContent() {
 
           <Link
             href="/admin/cuenta-corriente"
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/40 sm:p-5"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-emerald-500/40 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
                 Ingresos del mes
               </p>
-              <LuTrendingUp className="h-4 w-4 text-emerald-600 dark:text-[#6EE7B7]" />
+              <LuTrendingUp className="h-4 w-4 shrink-0 text-emerald-600 dark:text-[#6EE7B7]" />
             </div>
-            <p className="mt-2 font-mono text-xl font-semibold text-emerald-700 sm:text-2xl dark:text-[#6EE7B7]">
+            <p className="mt-1.5 truncate font-mono text-lg font-semibold text-emerald-700 sm:mt-2 sm:text-2xl dark:text-[#6EE7B7]">
               {formatCurrency(monthlyIncome, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -507,15 +507,15 @@ async function AdminDashboardContent() {
 
           <Link
             href="/admin/cuenta-corriente"
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/40 sm:p-5"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-emerald-500/40 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
                 Saldo pendiente a cobrar
               </p>
-              <LuWallet className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <LuWallet className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             </div>
-            <p className="mt-2 font-mono text-xl font-semibold text-slate-900 sm:text-2xl">
+            <p className="mt-1.5 truncate font-mono text-lg font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
               {formatCurrency(totalPendingDebt, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -527,15 +527,15 @@ async function AdminDashboardContent() {
 
           <Link
             href="/admin/alumnos"
-            className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/40 sm:p-5"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-emerald-500/40 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
                 Alumnos activos
               </p>
-              <LuUsers className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <LuUsers className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">
+            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
               {activeStudents.length}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">

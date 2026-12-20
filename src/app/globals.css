@@ -250,3 +250,12 @@ html.dark input:disabled {
   background-color: #141b26 !important;
   color: #94a3b8 !important;
 }
+
+/* Carriles horizontales táctiles sin barra de scroll visible en móvil */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

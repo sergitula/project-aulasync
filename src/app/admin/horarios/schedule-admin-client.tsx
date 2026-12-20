@@ -8,9 +8,22 @@ import {
   useTransition,
 } from "react";
 import Link from "next/link";
-import { LuChevronDown, LuPlus, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
+import {
+  LuBan,
+  LuBell,
+  LuChevronDown,
+  LuCircleX,
+  LuFilter,
+  LuPlus,
+  LuSettings,
+  LuSlidersHorizontal,
+  LuTrash2,
+  LuUserMinus,
+  LuUsers,
+} from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { MobileActionSheet } from "@/components/mobile-action-sheet";
 import { useActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
@@ -415,7 +428,97 @@ function BookingRowItem({
     <li
       className={`space-y-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs ${accent.rowBorder}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Vista móvil compacta (< md) */}
+      <div className="space-y-2 md:hidden">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {studentName}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              {booking.subject?.name ?? "Materia"} ·{" "}
+              <span className="font-mono font-medium text-slate-800">
+                {formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)}
+              </span>{" "}
+              ({formatDurationMinutes(totalSessionMinutes)}) ·{" "}
+              {booking.modality === "virtual" ? "Virtual" : "Presencial"}
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+            {booking.status === "confirmed" ? "Confirmado ✓" : "Reservado"}
+          </span>
+        </div>
+
+        {booking.group_code || booking.is_admin_exception || booking.topic ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {booking.group_code ? (
+              <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] text-slate-700">
+                Grupo: {booking.group_code}
+              </span>
+            ) : null}
+            {booking.is_admin_exception ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
+                Excepción docente
+              </span>
+            ) : null}
+            {booking.topic ? (
+              <span className="text-[11px] text-slate-500">
+                Tema: {booking.topic}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="flex items-center gap-2 pt-0.5">
+          <button
+            type="button"
+            onClick={() => setShowTaughtForm((v) => !v)}
+            className="min-h-9 flex-1 rounded-lg bg-[#0F766E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0D5F59]"
+          >
+            {showTaughtForm ? "Cerrar cobro" : "Marcar Dictada"}
+          </button>
+
+          <MobileActionSheet
+            title={studentName}
+            subtitle={`${booking.subject?.name ?? "Materia"} · ${formatTimeShort(sessionStart)}–${formatTimeShort(sessionEnd)}`}
+            triggerLabel={`Más acciones para ${studentName}`}
+            items={[
+              {
+                id: "reminder",
+                label: isSendingRem
+                  ? "Enviando recordatorio..."
+                  : booking.confirmation_sent_at
+                    ? "Reenviar recordatorio"
+                    : "Enviar recordatorio",
+                icon: <LuBell className="h-4 w-4" />,
+                disabled: isSendingRem,
+                hidden: !booking.student?.email,
+                onSelect: () => setConfirmSendRemOpen(true),
+              },
+              {
+                id: "not-taught",
+                label: "Marcar No dictada",
+                description: "Sin cargo en cuenta corriente",
+                icon: <LuCircleX className="h-4 w-4" />,
+                disabled: isMarkingNotTaught,
+                onSelect: () => setConfirmNotTaughtOpen(true),
+              },
+              {
+                id: "remove",
+                label: isRemoving ? "Quitando..." : "Quitar del turno",
+                description: "Libera la reserva completa del alumno",
+                icon: <LuUserMinus className="h-4 w-4" />,
+                variant: "danger",
+                disabled: isRemoving,
+                onSelect: () => setConfirmRemoveOpen(true),
+              },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Vista escritorio (>= md) intacta */}
+      <div className="hidden flex-wrap items-center justify-between gap-2 md:flex">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-slate-900">{studentName}</span>
@@ -887,24 +990,31 @@ function AdminSlotCard({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start justify-between gap-2 md:flex-wrap md:gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
             <span className="font-mono text-sm font-semibold text-slate-900">
               {formatTimeShort(slot.start_time)} – {formatTimeShort(slot.end_time)}
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 md:px-2.5 md:text-xs">
               {slot.shift === "morning" ? "Mañana" : "Tarde"}
             </span>
             {slot.is_blocked ? (
-              <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 md:px-2.5 md:text-xs">
                 Bloqueado
               </span>
             ) : (
-              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#1E3A8A]">
-                {effectiveMode === "strict"
-                  ? "Modalidad Estricta"
-                  : `Modalidad Mixta (hasta ${effectiveMax})`}
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#1E3A8A] md:px-2.5 md:text-xs">
+                <span className="md:hidden">
+                  {effectiveMode === "strict"
+                    ? "Estricta"
+                    : `Mixta (${effectiveMax})`}
+                </span>
+                <span className="hidden md:inline">
+                  {effectiveMode === "strict"
+                    ? "Modalidad Estricta"
+                    : `Modalidad Mixta (hasta ${effectiveMax})`}
+                </span>
               </span>
             )}
           </div>
@@ -913,7 +1023,101 @@ function AdminSlotCard({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Acciones compactas en móvil (< md) */}
+        <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+          {!slot.is_blocked ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddForm((v) => !v);
+                setShowBlockForm(false);
+                setShowCapacityForm(false);
+                setShowForceDelete(false);
+              }}
+              className="min-h-9 rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#172554]"
+            >
+              + Inscribir
+            </button>
+          ) : (
+            <form action={unblockSlotByAdmin}>
+              <input type="hidden" name="slot_id" value={slot.id} />
+              <button
+                type="submit"
+                className="min-h-9 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Desbloquear
+              </button>
+            </form>
+          )}
+
+          <MobileActionSheet
+            title={`${formatTimeShort(slot.start_time)} – ${formatTimeShort(slot.end_time)}`}
+            subtitle={
+              slot.is_blocked
+                ? "Turno bloqueado"
+                : effectiveMode === "strict"
+                  ? "Modalidad Estricta"
+                  : `Modalidad Mixta (hasta ${effectiveMax})`
+            }
+            triggerLabel={`Acciones del turno ${formatTimeShort(slot.start_time)}`}
+            items={[
+              {
+                id: "capacity",
+                label: "Cambiar cupo de la franja",
+                icon: <LuUsers className="h-4 w-4" />,
+                hidden: slot.is_blocked,
+                onSelect: () => {
+                  setShowCapacityForm((v) => !v);
+                  setShowAddForm(false);
+                  setShowBlockForm(false);
+                  setShowForceDelete(false);
+                },
+              },
+              {
+                id: "block",
+                label: "Bloquear turno",
+                description:
+                  activeBookings.length > 0
+                    ? `Cancela y avisa a ${activeBookings.length} alumno(s)`
+                    : "Impide nuevas reservas en este horario",
+                icon: <LuBan className="h-4 w-4" />,
+                variant: "danger",
+                hidden: slot.is_blocked,
+                onSelect: () => {
+                  setShowBlockForm((v) => !v);
+                  setShowAddForm(false);
+                  setShowCapacityForm(false);
+                  setShowForceDelete(false);
+                },
+              },
+              {
+                id: "delete-empty",
+                label: "Eliminar turno vacío",
+                icon: <LuTrash2 className="h-4 w-4" />,
+                variant: "danger",
+                hidden: !(activeBookings.length === 0 && !hasTaughtBooking),
+                onSelect: () => setConfirmDeleteEmptyOpen(true),
+              },
+              {
+                id: "force-delete",
+                label: "Eliminar turno (con alumnos)",
+                description: "Borra sin enviar correo de suspensión",
+                icon: <LuTrash2 className="h-4 w-4" />,
+                variant: "danger",
+                hidden: !(activeBookings.length > 0 && !hasTaughtBooking),
+                onSelect: () => {
+                  setShowForceDelete((v) => !v);
+                  setShowAddForm(false);
+                  setShowBlockForm(false);
+                  setShowCapacityForm(false);
+                },
+              },
+            ]}
+          />
+        </div>
+
+        {/* Acciones en escritorio (>= md) intactas */}
+        <div className="hidden flex-wrap items-center gap-2 md:flex">
           {!slot.is_blocked ? (
             <>
               <button
@@ -1528,6 +1732,7 @@ export function ScheduleAdminClient({
     "all" | "with_bookings" | "without_bookings"
   >("all");
   const [showPastSlots, setShowPastSlots] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [agendaWeekPage, setAgendaWeekPage] = useState(0);
   const [selectedTableSlotId, setSelectedTableSlotId] = useState<string | null>(
     null
@@ -1666,6 +1871,11 @@ export function ScheduleAdminClient({
     return map;
   }, [templates]);
 
+  const activeMobileFilterCount =
+    (agendaShiftFilter !== "all" ? 1 : 0) +
+    (agendaOccupancyFilter !== "all" ? 1 : 0) +
+    (showPastSlots ? 1 : 0);
+
   const tabButton = (
     id: "agenda" | "templates" | "notifications" | "settings",
     label: string
@@ -1675,8 +1885,8 @@ export function ScheduleAdminClient({
       onClick={() => setTab(id)}
       className={
         tab === id
-          ? "rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white"
-          : "rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white md:px-4 md:text-sm"
+          : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 md:px-4 md:text-sm"
       }
     >
       {label}
@@ -1684,24 +1894,25 @@ export function ScheduleAdminClient({
   );
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-6 md:space-y-8">
+      <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
         {tabButton("agenda", `Agenda de turnos (${visibleSlots.length})`)}
         {tabButton("templates", `Plantilla semanal (${templates.length})`)}
         <Link
           href="/admin/configuracion"
-          className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 md:ml-auto"
         >
           <LuSettings className="h-3.5 w-3.5" />
-          <span>Notificaciones y configuración →</span>
+          <span className="md:hidden">Configuración →</span>
+          <span className="hidden md:inline">Notificaciones y configuración →</span>
         </Link>
       </div>
 
       {/* TAB 1: AGENDA */}
       {tab === "agenda" ? (
-        <div className="space-y-5">
+        <div className="space-y-4 md:space-y-5">
           {/* Botones desplegables compactos (colapsados por defecto para priorizar la agenda en móvil) */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2.5">
             <button
               type="button"
               onClick={() =>
@@ -1709,14 +1920,15 @@ export function ScheduleAdminClient({
               }
               className={
                 openToolPanel === "single"
-                  ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-                  : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
+                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3 py-2 text-xs font-semibold text-white shadow-xs md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
+                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5 dark:text-[#6EE7B7]"
               }
             >
-              <LuPlus className="h-4 w-4" />
-              <span>Agregar franja puntual</span>
+              <LuPlus className="h-4 w-4 shrink-0" />
+              <span className="truncate md:hidden">Franja puntual</span>
+              <span className="hidden md:inline">Agregar franja puntual</span>
               <LuChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
+                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
                   openToolPanel === "single" ? "rotate-180" : ""
                 }`}
               />
@@ -1729,14 +1941,17 @@ export function ScheduleAdminClient({
               }
               className={
                 openToolPanel === "range"
-                  ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-                  : "inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3 py-2 text-xs font-semibold text-white shadow-xs md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
+                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
               }
             >
-              <LuSlidersHorizontal className="h-4 w-4" />
-              <span>Acciones por rango (bloquear / cupo / eliminar)</span>
+              <LuSlidersHorizontal className="h-4 w-4 shrink-0" />
+              <span className="truncate md:hidden">Por rango</span>
+              <span className="hidden md:inline">
+                Acciones por rango (bloquear / cupo / eliminar)
+              </span>
               <LuChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
+                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
                   openToolPanel === "range" ? "rotate-180" : ""
                 }`}
               />
@@ -2059,93 +2274,241 @@ export function ScheduleAdminClient({
           ) : null}
 
           {slots.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                  {(
-                    [
-                      { id: "all", label: "Todos" },
-                      { id: "morning", label: "Mañana" },
-                      { id: "afternoon", label: "Tarde" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setAgendaShiftFilter(opt.id)}
-                      className={
-                        agendaShiftFilter === opt.id
-                          ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
-                          : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                      }
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                  {(
-                    [
-                      { id: "all", label: "Todos" },
-                      { id: "with_bookings", label: "Con reservas" },
-                      { id: "without_bookings", label: "Sin reservas" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setAgendaOccupancyFilter(opt.id)}
-                      className={
-                        agendaOccupancyFilter === opt.id
-                          ? "rounded-md bg-[#0F766E] px-2.5 py-1 text-xs font-medium text-white"
-                          : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                      }
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {hiddenPastCount > 0 || showPastSlots ? (
-                  <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={showPastSlots}
-                      onChange={(e) => setShowPastSlots(e.target.checked)}
-                      className="rounded border-slate-300"
-                    />
-                    Mostrar turnos pasados
-                    {hiddenPastCount > 0 && !showPastSlots
-                      ? ` (${hiddenPastCount} ocultos)`
+            <div className="space-y-2.5">
+              {/* Barra compacta móvil (< md): botón Filtros + toggle Lista/Tabla */}
+              <div className="flex items-center justify-between gap-2 md:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  className={
+                    mobileFiltersOpen || activeMobileFilterCount > 0
+                      ? "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#1E3A8A] bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#1E3A8A]"
+                      : "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                  }
+                >
+                  <LuFilter className="h-3.5 w-3.5" />
+                  <span>
+                    Filtros
+                    {activeMobileFilterCount > 0
+                      ? ` (${activeMobileFilterCount})`
                       : ""}
-                  </label>
-                ) : null}
+                  </span>
+                  <LuChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      mobileFiltersOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView("list")}
+                    className={
+                      agendaView === "list"
+                        ? "rounded-md bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
+                        : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600"
+                    }
+                  >
+                    Lista
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView("table")}
+                    className={
+                      agendaView === "table"
+                        ? "rounded-md bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
+                        : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600"
+                    }
+                  >
+                    Tabla
+                  </button>
+                </div>
               </div>
 
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setAgendaView("list")}
-                  className={
-                    agendaView === "list"
-                      ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                  }
-                >
-                  Vista Lista
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAgendaView("table")}
-                  className={
-                    agendaView === "table"
-                      ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                  }
-                >
-                  Vista Tabla
-                </button>
+              {/* Panel desplegable de filtros en móvil (< md) */}
+              {mobileFiltersOpen ? (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 md:hidden">
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-medium text-slate-500">
+                      Turno del día
+                    </p>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                      {(
+                        [
+                          { id: "all", label: "Todos" },
+                          { id: "morning", label: "Mañana" },
+                          { id: "afternoon", label: "Tarde" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAgendaShiftFilter(opt.id)}
+                          className={
+                            agendaShiftFilter === opt.id
+                              ? "rounded-md bg-[#1E3A8A] px-2 py-1.5 text-xs font-semibold text-white"
+                              : "rounded-md px-2 py-1.5 text-xs font-medium text-slate-600"
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-medium text-slate-500">
+                      Ocupación
+                    </p>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                      {(
+                        [
+                          { id: "all", label: "Todos" },
+                          { id: "with_bookings", label: "Con reservas" },
+                          { id: "without_bookings", label: "Libres" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAgendaOccupancyFilter(opt.id)}
+                          className={
+                            agendaOccupancyFilter === opt.id
+                              ? "rounded-md bg-[#0F766E] px-2 py-1.5 text-xs font-semibold text-white"
+                              : "rounded-md px-2 py-1.5 text-xs font-medium text-slate-600"
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    {hiddenPastCount > 0 || showPastSlots ? (
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={showPastSlots}
+                          onChange={(e) => setShowPastSlots(e.target.checked)}
+                          className="rounded border-slate-300"
+                        />
+                        Mostrar pasados
+                        {hiddenPastCount > 0 && !showPastSlots
+                          ? ` (${hiddenPastCount})`
+                          : ""}
+                      </label>
+                    ) : (
+                      <span />
+                    )}
+
+                    {activeMobileFilterCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAgendaShiftFilter("all");
+                          setAgendaOccupancyFilter("all");
+                          setShowPastSlots(false);
+                        }}
+                        className="text-xs font-semibold text-[#1E3A8A] hover:underline"
+                      >
+                        Limpiar
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Barra completa de escritorio (>= md) intacta */}
+              <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                    {(
+                      [
+                        { id: "all", label: "Todos" },
+                        { id: "morning", label: "Mañana" },
+                        { id: "afternoon", label: "Tarde" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setAgendaShiftFilter(opt.id)}
+                        className={
+                          agendaShiftFilter === opt.id
+                            ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
+                            : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                    {(
+                      [
+                        { id: "all", label: "Todos" },
+                        { id: "with_bookings", label: "Con reservas" },
+                        { id: "without_bookings", label: "Sin reservas" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setAgendaOccupancyFilter(opt.id)}
+                        className={
+                          agendaOccupancyFilter === opt.id
+                            ? "rounded-md bg-[#0F766E] px-2.5 py-1 text-xs font-medium text-white"
+                            : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {hiddenPastCount > 0 || showPastSlots ? (
+                    <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={showPastSlots}
+                        onChange={(e) => setShowPastSlots(e.target.checked)}
+                        className="rounded border-slate-300"
+                      />
+                      Mostrar turnos pasados
+                      {hiddenPastCount > 0 && !showPastSlots
+                        ? ` (${hiddenPastCount} ocultos)`
+                        : ""}
+                    </label>
+                  ) : null}
+                </div>
+
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView("list")}
+                    className={
+                      agendaView === "list"
+                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                    }
+                  >
+                    Vista Lista
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgendaView("table")}
+                    className={
+                      agendaView === "table"
+                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                    }
+                  >
+                    Vista Tabla
+                  </button>
+                </div>
               </div>
             </div>
           ) : null}

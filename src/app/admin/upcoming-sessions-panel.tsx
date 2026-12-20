@@ -53,31 +53,40 @@ export function UpcomingSessionsPanel({
 
   return (
     <div
-      className={`rounded-2xl border border-slate-200 bg-white p-5 ${
+      className={`rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 ${
         hasAlerts ? "lg:col-span-7" : "lg:col-span-12"
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Próximas clases
-          </h2>
-          <p className="text-xs text-slate-500">
-            {filter === "today"
-              ? "Sesiones activas de hoy ordenadas por horario."
-              : "Todas tus próximas sesiones activas ordenadas por horario."}
-          </p>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+        <div className="flex items-start justify-between gap-2 sm:block">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Próximas clases
+            </h2>
+            <p className="text-xs text-slate-500">
+              {filter === "today"
+                ? "Sesiones activas de hoy ordenadas por horario."
+                : "Todas tus próximas sesiones activas ordenadas por horario."}
+            </p>
+          </div>
+          <Link
+            href="/admin/horarios"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline sm:hidden dark:text-[#6EE7B7]"
+          >
+            Agenda
+            <LuArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+          <div className="grid w-full grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => setFilter("today")}
               className={
                 filter === "today"
-                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 font-semibold text-white"
-                  : "rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900"
+                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1.5 font-semibold text-white sm:py-1"
+                  : "rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 sm:py-1"
               }
             >
               Solo hoy ({todayCount})
@@ -87,8 +96,8 @@ export function UpcomingSessionsPanel({
               onClick={() => setFilter("all")}
               className={
                 filter === "all"
-                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 font-semibold text-white"
-                  : "rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900"
+                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1.5 font-semibold text-white sm:py-1"
+                  : "rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 sm:py-1"
               }
             >
               Todas ({sessions.length})
@@ -97,7 +106,7 @@ export function UpcomingSessionsPanel({
 
           <Link
             href="/admin/horarios"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-[#6EE7B7]"
+            className="hidden items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline sm:inline-flex dark:text-[#6EE7B7]"
           >
             Ver agenda
             <LuArrowRight className="h-3.5 w-3.5" />
@@ -185,12 +194,14 @@ export function UpcomingSessionsPanel({
                   </div>
                 </div>
 
-                <UpcomingSessionNotifyButton
-                  sessionGroupId={session.sessionGroupId}
-                  status={session.status}
-                  confirmationSentAt={session.confirmationSentAt}
-                  hasEmail={session.hasStudentEmail}
-                />
+                <div className="flex w-full items-center justify-between pt-1 sm:w-auto sm:pt-0">
+                  <UpcomingSessionNotifyButton
+                    sessionGroupId={session.sessionGroupId}
+                    status={session.status}
+                    confirmationSentAt={session.confirmationSentAt}
+                    hasEmail={session.hasStudentEmail}
+                  />
+                </div>
               </li>
             );
           })}

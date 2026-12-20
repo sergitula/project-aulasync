@@ -8,6 +8,7 @@ import {
   LuCircleCheck,
   LuCirclePause,
   LuLink2,
+  LuPencil,
   LuRotateCcw,
   LuTrash2,
   LuUserCheck,
@@ -15,6 +16,7 @@ import {
 } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
+import { MobileActionSheet } from "@/components/mobile-action-sheet";
 import { useActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
@@ -292,9 +294,9 @@ function StudentRow({
 
   return (
     <li className="px-4 py-4 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start justify-between gap-2 md:flex-wrap md:gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
             <span className="text-sm font-semibold text-slate-900">
               {fullName}
             </span>
@@ -364,7 +366,120 @@ function StudentRow({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Acciones compactas en móvil (< md) */}
+        <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+          {student.is_active && !student.can_book ? (
+            <form action={canBookAction}>
+              <input type="hidden" name="id" value={student.id} />
+              <input type="hidden" name="next_can_book" value="true" />
+              <button
+                type="submit"
+                disabled={isTogglingCanBook}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
+              >
+                <LuCircleCheck className="h-3.5 w-3.5" />
+                <span>{isTogglingCanBook ? "..." : "Dar alta"}</span>
+              </button>
+            </form>
+          ) : !student.is_active ? (
+            <form action={toggleAction}>
+              <input type="hidden" name="id" value={student.id} />
+              <input type="hidden" name="next_active" value="true" />
+              <button
+                type="submit"
+                disabled={isToggling}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 disabled:opacity-60"
+              >
+                <LuRotateCcw className="h-3.5 w-3.5" />
+                <span>{isToggling ? "..." : "Reactivar"}</span>
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing((v) => !v);
+                setLinkingParent(false);
+                setConfirmMode(null);
+              }}
+              className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              {editing ? "Cerrar" : "Editar"}
+            </button>
+          )}
+
+          <MobileActionSheet
+            title={fullName}
+            subtitle={student.email ?? student.whatsapp ?? "Alumno"}
+            triggerLabel={`Más acciones para ${fullName}`}
+            items={[
+              {
+                id: "edit",
+                label: editing ? "Cerrar edición" : "Editar datos",
+                icon: <LuPencil className="h-4 w-4" />,
+                hidden: student.is_active && student.can_book,
+                onSelect: () => {
+                  setEditing((v) => !v);
+                  setLinkingParent(false);
+                  setConfirmMode(null);
+                },
+              },
+              {
+                id: "pause",
+                label: "Pausar reservas",
+                description: "El alumno no podrá reservar nuevos turnos",
+                icon: <LuCirclePause className="h-4 w-4" />,
+                disabled: isTogglingCanBook,
+                hidden: !(student.is_active && student.can_book),
+                onSelect: () => {
+                  const fd = new FormData();
+                  fd.set("id", student.id);
+                  fd.set("next_can_book", "false");
+                  startTransition(() => canBookAction(fd));
+                },
+              },
+              {
+                id: "link-parent",
+                label: linkingParent
+                  ? "Cerrar vínculo familiar"
+                  : "Vincular como Padre/Tutor de...",
+                icon: <LuLink2 className="h-4 w-4" />,
+                hidden: !student.is_active,
+                onSelect: () => {
+                  setLinkingParent((v) => !v);
+                  setEditing(false);
+                  setConfirmMode(null);
+                },
+              },
+              {
+                id: "delete",
+                label: "Eliminar alumno definitivamente",
+                icon: <LuTrash2 className="h-4 w-4" />,
+                variant: "danger",
+                hidden: !(student.is_active && item.canHardDelete),
+                onSelect: () => {
+                  setConfirmMode("delete");
+                  setEditing(false);
+                },
+              },
+              {
+                id: "archive",
+                label: "Dar de baja (archivar)",
+                description: "Conserva su historial y cuenta corriente",
+                icon: <LuArchive className="h-4 w-4" />,
+                variant: "danger",
+                hidden: !(student.is_active && !item.canHardDelete),
+                onSelect: () => {
+                  setConfirmMode("archive");
+                  setEditing(false);
+                },
+              },
+            ]}
+          />
+        </div>
+
+        {/* Acciones en escritorio (>= md) intactas */}
+        <div className="hidden flex-wrap items-center gap-2 md:flex">
           {student.is_active ? (
             <form action={canBookAction}>
               <input type="hidden" name="id" value={student.id} />
@@ -656,8 +771,8 @@ export function StudentsManager({
 
   function pillCls(active: boolean) {
     return active
-      ? "rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
-      : "rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
+      ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
+      : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
   }
 
   return (
@@ -846,7 +961,7 @@ export function StudentsManager({
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
             <button
               type="button"
               onClick={() => setStatusFilter("active")}

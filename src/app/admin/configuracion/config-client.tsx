@@ -229,6 +229,7 @@ export function ConfigAdminClient({
   const tabBtn = (
     id: "students" | "teacher" | "general" | "history",
     label: string,
+    mobileLabel: string,
     Icon: typeof LuMail
   ) => (
     <button
@@ -236,24 +237,26 @@ export function ConfigAdminClient({
       onClick={() => setTab(id)}
       className={
         tab === id
-          ? "inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-medium text-white"
-          : "inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          ? "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white md:gap-2 md:px-4 md:text-sm"
+          : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 md:gap-2 md:px-4 md:text-sm"
       }
     >
-      <Icon className="h-4 w-4" />
-      <span>{label}</span>
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="md:hidden">{mobileLabel}</span>
+      <span className="hidden md:inline">{label}</span>
     </button>
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {tabBtn("students", "Notificaciones a alumnos", LuMail)}
-        {tabBtn("teacher", "Notificaciones al docente", LuBell)}
-        {tabBtn("general", "Configuración global", LuSettings)}
+      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
+        {tabBtn("students", "Notificaciones a alumnos", "Alumnos", LuMail)}
+        {tabBtn("teacher", "Notificaciones al docente", "Docente", LuBell)}
+        {tabBtn("general", "Configuración global", "Global", LuSettings)}
         {tabBtn(
           "history",
           `Historial de notificaciones (${notificationLogs.length})`,
+          `Historial (${notificationLogs.length})`,
           LuHistory
         )}
       </div>
