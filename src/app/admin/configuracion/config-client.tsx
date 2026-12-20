@@ -7,6 +7,7 @@ import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import type { Database } from "@/types/database.types";
 import { formatDurationMinutes } from "@/lib/date-utils";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validateEmailOptional,
@@ -200,6 +201,31 @@ export function ConfigAdminClient({
     FormData
   >(updateAppSettings, {});
 
+  useActionToast(remSettingsState, {
+    successTitle: "Preferencias guardadas",
+    errorTitle: "Error al guardar",
+  });
+  useActionToast(triggerRemState, {
+    successTitle: "Recordatorios procesados",
+    errorTitle: "Error al enviar",
+  });
+  useActionToast(manualPrefsState, {
+    successTitle: "Avisos manuales actualizados",
+    errorTitle: "Error al guardar",
+  });
+  useActionToast(teacherNotifState, {
+    successTitle: "Notificaciones docentes guardadas",
+    errorTitle: "Error al guardar",
+  });
+  useActionToast(teacherTriggerState, {
+    successTitle: "Recordatorios docentes procesados",
+    errorTitle: "Error al enviar",
+  });
+  useActionToast(settingsState, {
+    successTitle: "Configuración global guardada",
+    errorTitle: "Error al guardar",
+  });
+
   const tabBtn = (
     id: "students" | "teacher" | "general" | "history",
     label: string,
@@ -301,17 +327,6 @@ export function ConfigAdminClient({
               </div>
             </form>
 
-            {remSettingsState.error ? (
-              <p className="mt-3 text-sm text-red-700">
-                {remSettingsState.error}
-              </p>
-            ) : null}
-            {remSettingsState.success ? (
-              <p className="mt-3 text-sm text-[#0F766E]">
-                {remSettingsState.success}
-              </p>
-            ) : null}
-
             {/* Avisos opcionales por inscripciones o bajas manuales del docente */}
             <form
               action={manualPrefsAction}
@@ -357,15 +372,6 @@ export function ConfigAdminClient({
                   </strong>
                 </span>
               </label>
-
-              {manualPrefsState.error ? (
-                <p className="text-xs text-red-700">{manualPrefsState.error}</p>
-              ) : null}
-              {manualPrefsState.success ? (
-                <p className="text-xs text-[#0F766E]">
-                  {manualPrefsState.success}
-                </p>
-              ) : null}
 
               <button
                 type="submit"
@@ -425,15 +431,6 @@ export function ConfigAdminClient({
                   </button>
                 </div>
               </div>
-
-              {triggerRemState.error ? (
-                <p className="text-xs text-red-700">{triggerRemState.error}</p>
-              ) : null}
-              {triggerRemState.success ? (
-                <p className="text-xs text-[#0F766E]">
-                  {triggerRemState.success}
-                </p>
-              ) : null}
             </div>
 
             {/* Guía breve para automatización en Vercel Hobby */}
@@ -602,15 +599,6 @@ export function ConfigAdminClient({
               </div>
             </div>
 
-            {teacherNotifState.error ? (
-              <p className="text-sm text-red-700">{teacherNotifState.error}</p>
-            ) : null}
-            {teacherNotifState.success ? (
-              <p className="text-sm text-[#0F766E]">
-                {teacherNotifState.success}
-              </p>
-            ) : null}
-
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
@@ -643,16 +631,6 @@ export function ConfigAdminClient({
                   : "Enviar recordatorios al docente ahora"}
               </button>
             </div>
-            {teacherTriggerState.error ? (
-              <p className="mt-2 text-xs text-red-700">
-                {teacherTriggerState.error}
-              </p>
-            ) : null}
-            {teacherTriggerState.success ? (
-              <p className="mt-2 text-xs text-[#0F766E]">
-                {teacherTriggerState.success}
-              </p>
-            ) : null}
           </form>
         </section>
       ) : null}
@@ -727,13 +705,6 @@ export function ConfigAdminClient({
               name="timezone"
               value={settings.timezone}
             />
-
-            {settingsState.error ? (
-              <p className="text-sm text-red-700">{settingsState.error}</p>
-            ) : null}
-            {settingsState.success ? (
-              <p className="text-sm text-[#0F766E]">{settingsState.success}</p>
-            ) : null}
 
             <button
               type="submit"

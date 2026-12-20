@@ -9,7 +9,9 @@ import {
 } from "react";
 import Link from "next/link";
 import { LuChevronDown, LuPlus, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { useActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
   addDaysIso,
@@ -301,6 +303,23 @@ function BookingRowItem({
     FormData
   >(removeStudentBookingSessionByAdmin, {});
 
+  useActionToast(remState, {
+    successTitle: "Recordatorio enviado",
+    errorTitle: "No se pudo enviar el recordatorio",
+  });
+  useActionToast(taughtState, {
+    successTitle: "Clase marcada como Dictada",
+    errorTitle: "No se pudo marcar como Dictada",
+  });
+  useActionToast(notTaughtState, {
+    successTitle: "Clase marcada como No dictada",
+    errorTitle: "No se pudo marcar como No dictada",
+  });
+  useActionToast(removeState, {
+    successTitle: "Alumno quitado del turno",
+    errorTitle: "No se pudo quitar al alumno",
+  });
+
   // Calcular todos los bloques activos de la sesión en este día
   const sessionBlocks = daySlots
     .flatMap((ds) =>
@@ -475,25 +494,6 @@ function BookingRowItem({
         </div>
       </div>
 
-      {remState.error ? (
-        <p className="text-[11px] text-red-700">{remState.error}</p>
-      ) : null}
-      {remState.success ? (
-        <p className="text-[11px] text-[#0F766E]">{remState.success}</p>
-      ) : null}
-      {notTaughtState.error ? (
-        <p className="text-[11px] text-red-700">{notTaughtState.error}</p>
-      ) : null}
-      {notTaughtState.success ? (
-        <p className="text-[11px] text-[#0F766E]">{notTaughtState.success}</p>
-      ) : null}
-      {removeState.error ? (
-        <p className="text-[11px] text-red-700">{removeState.error}</p>
-      ) : null}
-      {removeState.success ? (
-        <p className="text-[11px] text-[#0F766E]">{removeState.success}</p>
-      ) : null}
-
       {showTaughtForm ? (
         <div className="mt-2 space-y-3 rounded-lg border border-teal-200 bg-white p-3">
           <p className="text-[11px] text-slate-600">
@@ -610,12 +610,6 @@ function BookingRowItem({
           </div>
           {taughtValidationError ? (
             <p className="text-[11px] text-red-700">{taughtValidationError}</p>
-          ) : null}
-          {taughtState.error ? (
-            <p className="text-[11px] text-red-700">{taughtState.error}</p>
-          ) : null}
-          {taughtState.success ? (
-            <p className="text-[11px] text-[#0F766E]">{taughtState.success}</p>
           ) : null}
           <div className="flex gap-2">
             <button
@@ -855,6 +849,23 @@ function AdminSlotCard({
     FormData
   >(revertSessionStatusByAdmin, {});
 
+  useActionToast(addState, {
+    successTitle: "Alumno inscripto",
+    errorTitle: "No se pudo inscribir al alumno",
+  });
+  useActionToast(blockState, {
+    successTitle: "Turno bloqueado",
+    errorTitle: "No se pudo bloquear el turno",
+  });
+  useActionToast(forceDelState, {
+    successTitle: "Turno eliminado",
+    errorTitle: "No se pudo eliminar el turno",
+  });
+  useActionToast(revertState, {
+    successTitle: "Estado revertido",
+    errorTitle: "No se pudo revertir el estado",
+  });
+
   const hasTaughtBooking = slot.bookings.some((b) => b.status === "taught");
 
   const activeBookings = slot.bookings.filter(
@@ -1085,13 +1096,6 @@ function AdminSlotCard({
         <p className="mt-2.5 text-xs text-slate-500">Sin alumnos inscriptos.</p>
       )}
 
-      {revertState.error ? (
-        <p className="mt-2 text-xs text-red-700">{revertState.error}</p>
-      ) : null}
-      {revertState.success ? (
-        <p className="mt-2 text-xs text-[#0F766E]">{revertState.success}</p>
-      ) : null}
-
       <ConfirmModal
         open={confirmDeleteEmptyOpen}
         title="¿Eliminar este turno vacío?"
@@ -1244,13 +1248,6 @@ function AdminSlotCard({
             esté ocupada o completa)
           </label>
 
-          {addState.error ? (
-            <p className="text-xs text-red-700">{addState.error}</p>
-          ) : null}
-          {addState.success ? (
-            <p className="text-xs text-[#0F766E]">{addState.success}</p>
-          ) : null}
-
           <div className="flex gap-2">
             <button
               type="submit"
@@ -1275,6 +1272,7 @@ function AdminSlotCard({
           action={async (fd) => {
             await updateSlotCapacity(fd);
             setShowCapacityForm(false);
+            toast.success("Cupo de la franja actualizado");
           }}
           className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
         >
@@ -1335,12 +1333,6 @@ function AdminSlotCard({
             placeholder="Motivo opcional (ej. Feriado, compromiso personal)"
             className="w-full rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs text-slate-900"
           />
-          {blockState.error ? (
-            <p className="text-xs text-red-700">{blockState.error}</p>
-          ) : null}
-          {blockState.success ? (
-            <p className="text-xs text-[#0F766E]">{blockState.success}</p>
-          ) : null}
           <div className="flex gap-2">
             <button
               type="submit"
@@ -1386,12 +1378,6 @@ function AdminSlotCard({
             Entiendo que se omitirá la notificación por correo y quiero eliminar
             este turno de todas formas.
           </label>
-          {forceDelState.error ? (
-            <p className="text-xs text-red-700">{forceDelState.error}</p>
-          ) : null}
-          {forceDelState.success ? (
-            <p className="text-xs text-[#0F766E]">{forceDelState.success}</p>
-          ) : null}
           <div className="flex gap-2">
             <button
               type="submit"
@@ -1476,6 +1462,43 @@ export function ScheduleAdminClient({
     ScheduleActionState,
     FormData
   >(updateReminderSettingsByAdmin, {});
+
+  useActionToast(settingsState, {
+    successTitle: "Configuración guardada",
+    errorTitle: "No se pudo guardar la configuración",
+  });
+  useActionToast(tplState, {
+    successTitle: "Plantilla actualizada",
+    errorTitle: "No se pudo agregar la jornada",
+  });
+  useActionToast(genState, {
+    successTitle: "Franjas generadas",
+    errorTitle: "No se pudieron generar las franjas",
+  });
+  useActionToast(slotState, {
+    successTitle: "Franja creada",
+    errorTitle: "No se pudo crear la franja",
+  });
+  useActionToast(rangeBlockState, {
+    successTitle: "Rango bloqueado",
+    errorTitle: "No se pudo bloquear el rango",
+  });
+  useActionToast(rangeDelState, {
+    successTitle: "Turnos eliminados",
+    errorTitle: "No se pudieron eliminar los turnos",
+  });
+  useActionToast(rangeCapState, {
+    successTitle: "Cupo actualizado en el rango",
+    errorTitle: "No se pudo cambiar el cupo",
+  });
+  useActionToast(remindState, {
+    successTitle: "Recordatorios procesados",
+    errorTitle: "No se pudieron enviar los recordatorios",
+  });
+  useActionToast(remindCfgState, {
+    successTitle: "Configuración de avisos guardada",
+    errorTitle: "No se pudo guardar la configuración",
+  });
   const [reminderMode, setReminderMode] = useState<"automatic" | "manual">(
     settings.reminder_dispatch_mode === "manual" ? "manual" : "automatic"
   );
@@ -1792,12 +1815,6 @@ export function ScheduleAdminClient({
                 </button>
               </div>
             </form>
-            {slotState.error ? (
-              <p className="mt-3 text-xs text-red-700">{slotState.error}</p>
-            ) : null}
-            {slotState.success ? (
-              <p className="mt-3 text-xs text-[#0F766E]">{slotState.success}</p>
-            ) : null}
             </section>
           ) : null}
 
@@ -2037,36 +2054,7 @@ export function ScheduleAdminClient({
               >
                 {isUpdatingRangeCap ? "Aplicando..." : "Aplicar cupo al rango"}
               </button>
-              {rangeCapState.error ? (
-                <p className="w-full text-xs text-red-700">
-                  {rangeCapState.error}
-                </p>
-              ) : null}
-              {rangeCapState.success ? (
-                <p className="w-full text-xs text-[#0F766E]">
-                  {rangeCapState.success}
-                </p>
-              ) : null}
             </form>
-
-            {rangeBlockState.error ? (
-              <p className="mt-3 text-xs text-red-700">
-                {rangeBlockState.error}
-              </p>
-            ) : null}
-            {rangeBlockState.success ? (
-              <p className="mt-3 text-xs text-[#0F766E]">
-                {rangeBlockState.success}
-              </p>
-            ) : null}
-            {rangeDelState.error ? (
-              <p className="mt-3 text-xs text-red-700">{rangeDelState.error}</p>
-            ) : null}
-            {rangeDelState.success ? (
-              <p className="mt-3 text-xs text-[#0F766E]">
-                {rangeDelState.success}
-              </p>
-            ) : null}
             </section>
           ) : null}
 
@@ -2653,13 +2641,6 @@ export function ScheduleAdminClient({
                 </div>
               </div>
 
-              {tplState.error ? (
-                <p className="text-xs text-red-700">{tplState.error}</p>
-              ) : null}
-              {tplState.success ? (
-                <p className="text-xs text-[#0F766E]">{tplState.success}</p>
-              ) : null}
-
               <button
                 type="submit"
                 disabled={isAddingTpl}
@@ -2739,13 +2720,6 @@ export function ScheduleAdminClient({
                 </div>
               </div>
             </div>
-
-            {genState.error ? (
-              <p className="mt-3 text-xs text-red-700">{genState.error}</p>
-            ) : null}
-            {genState.success ? (
-              <p className="mt-3 text-xs text-[#0F766E]">{genState.success}</p>
-            ) : null}
 
             {templates.length === 0 ? (
               <p className="pt-6 text-center text-sm text-slate-500">
@@ -2915,17 +2889,6 @@ export function ScheduleAdminClient({
                   {isSavingRemindCfg ? "Guardando..." : "Guardar modo"}
                 </button>
               </div>
-
-              {remindCfgState.error ? (
-                <p className="text-xs text-red-700 sm:col-span-3">
-                  {remindCfgState.error}
-                </p>
-              ) : null}
-              {remindCfgState.success ? (
-                <p className="text-xs text-[#0F766E] sm:col-span-3">
-                  {remindCfgState.success}
-                </p>
-              ) : null}
             </form>
 
             {!emailProvider ? (
@@ -3037,15 +3000,6 @@ export function ScheduleAdminClient({
                 </div>
               </div>
             </div>
-
-            {remindState.error ? (
-              <p className="mt-3 text-xs text-red-700">{remindState.error}</p>
-            ) : null}
-            {remindState.success ? (
-              <p className="mt-3 text-xs text-[#0F766E]">
-                {remindState.success}
-              </p>
-            ) : null}
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
@@ -3204,13 +3158,6 @@ export function ScheduleAdminClient({
                 />
               </div>
             </div>
-
-            {settingsState.error ? (
-              <p className="text-sm text-red-700">{settingsState.error}</p>
-            ) : null}
-            {settingsState.success ? (
-              <p className="text-sm text-[#0F766E]">{settingsState.success}</p>
-            ) : null}
 
             <button
               type="submit"

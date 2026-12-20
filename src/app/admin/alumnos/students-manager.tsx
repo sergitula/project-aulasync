@@ -15,6 +15,7 @@ import {
 } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
+import { useActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
   inputBorderClass,
@@ -114,6 +115,11 @@ function EditStudentRow({
     FormData
   >(updateStudentByAdmin, {});
 
+  useActionToast(state, {
+    successTitle: "Alumno actualizado",
+    errorTitle: "No se pudo actualizar el alumno",
+  });
+
   const isGoogleLinked = Boolean(student.auth_user_id);
 
   return (
@@ -198,13 +204,6 @@ function EditStudentRow({
         />
       </div>
 
-      {state.error ? (
-        <p className="text-xs text-red-700">{state.error}</p>
-      ) : null}
-      {state.success ? (
-        <p className="text-xs text-[#0F766E]">{state.success}</p>
-      ) : null}
-
       <div className="flex items-center gap-2">
         <button
           type="submit"
@@ -255,6 +254,23 @@ function StudentRow({
     StudentActionState,
     FormData
   >(linkParentToStudentAction, {});
+
+  useActionToast(delState, {
+    successTitle: "Alumno eliminado",
+    errorTitle: "No se pudo eliminar el alumno",
+  });
+  useActionToast(toggleState, {
+    successTitle: "Estado del alumno actualizado",
+    errorTitle: "No se pudo cambiar el estado",
+  });
+  useActionToast(canBookState, {
+    successTitle: "Permiso de reserva actualizado",
+    errorTitle: "No se pudo actualizar el permiso",
+  });
+  useActionToast(linkState, {
+    successTitle: "Vínculo familiar guardado",
+    errorTitle: "No se pudo crear el vínculo familiar",
+  });
 
   const linkableStudents = useMemo(
     () =>
@@ -453,28 +469,6 @@ function StudentRow({
         </div>
       </div>
 
-      {delState.error ? (
-        <p className="mt-2 text-xs text-red-700">{delState.error}</p>
-      ) : null}
-      {toggleState.error ? (
-        <p className="mt-2 text-xs text-red-700">{toggleState.error}</p>
-      ) : null}
-      {toggleState.success ? (
-        <p className="mt-2 text-xs text-[#0F766E]">{toggleState.success}</p>
-      ) : null}
-      {canBookState.error ? (
-        <p className="mt-2 text-xs text-red-700">{canBookState.error}</p>
-      ) : null}
-      {canBookState.success ? (
-        <p className="mt-2 text-xs text-[#0F766E]">{canBookState.success}</p>
-      ) : null}
-      {linkState.error ? (
-        <p className="mt-2 text-xs text-red-700">{linkState.error}</p>
-      ) : null}
-      {linkState.success ? (
-        <p className="mt-2 text-xs text-[#0F766E]">{linkState.success}</p>
-      ) : null}
-
       {linkingParent ? (
         <form
           action={linkAction}
@@ -587,6 +581,11 @@ export function StudentsManager({
     StudentActionState,
     FormData
   >(createManualStudent, {});
+
+  useActionToast(createState, {
+    successTitle: "Alumno registrado",
+    errorTitle: "No se pudo registrar el alumno",
+  });
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -817,17 +816,6 @@ export function StudentsManager({
               className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
             />
           </div>
-
-          {createState.error ? (
-            <p role="alert" className="text-sm text-red-700">
-              {createState.error}
-            </p>
-          ) : null}
-          {createState.success ? (
-            <p role="status" className="text-sm text-[#0F766E]">
-              {createState.success}
-            </p>
-          ) : null}
 
           <button
             type="submit"

@@ -6,6 +6,7 @@ import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { formatCurrency } from "@/lib/format-currency";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validatePositiveAmount,
@@ -80,6 +81,19 @@ export function LedgerAdminClient({
     LedgerActionState,
     FormData
   >(deleteLedgerEntryByAdmin, {});
+
+  useActionToast(state, {
+    successTitle: "Pago registrado",
+    errorTitle: "No se pudo registrar el pago",
+  });
+  useActionToast(chargeState, {
+    successTitle: "Deuda previa registrada",
+    errorTitle: "No se pudo registrar la deuda",
+  });
+  useActionToast(voidState, {
+    successTitle: "Movimiento anulado",
+    errorTitle: "No se pudo anular",
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null);
@@ -423,13 +437,6 @@ export function LedgerAdminClient({
               </div>
             </div>
 
-            {state.error ? (
-              <p className="text-sm text-red-700">{state.error}</p>
-            ) : null}
-            {state.success ? (
-              <p className="text-sm text-[#0F766E]">{state.success}</p>
-            ) : null}
-
             <button
               type="submit"
               disabled={isPending}
@@ -553,13 +560,6 @@ export function LedgerAdminClient({
               </div>
             </div>
 
-            {chargeState.error ? (
-              <p className="text-sm text-red-700">{chargeState.error}</p>
-            ) : null}
-            {chargeState.success ? (
-              <p className="text-sm text-[#0F766E]">{chargeState.success}</p>
-            ) : null}
-
             <button
               type="submit"
               disabled={isCharging}
@@ -675,14 +675,6 @@ export function LedgerAdminClient({
             <h2 className="text-base font-semibold text-slate-900">
               Libro Mayor — Movimientos ({filteredEntries.length})
             </h2>
-            {voidState.error ? (
-              <p className="mt-1.5 text-xs text-red-700">{voidState.error}</p>
-            ) : null}
-            {voidState.success ? (
-              <p className="mt-1.5 text-xs text-[#0F766E]">
-                {voidState.success}
-              </p>
-            ) : null}
           </div>
 
           <div className="flex w-full items-center gap-2 sm:w-auto">

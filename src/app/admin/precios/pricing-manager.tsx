@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { LuChevronDown, LuPhone, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validateNonNegativeAmount,
@@ -42,6 +43,11 @@ function EditPricingForm({
     PricingActionState,
     FormData
   >(updatePricingItem, {});
+
+  useActionToast(state, {
+    successTitle: "Tarifa actualizada",
+    errorTitle: "No se pudo actualizar la tarifa",
+  });
 
   return (
     <form
@@ -128,13 +134,6 @@ function EditPricingForm({
         </div>
       </div>
 
-      {state.error ? (
-        <p className="text-xs text-red-700">{state.error}</p>
-      ) : null}
-      {state.success ? (
-        <p className="text-xs text-[#0F766E]">{state.success}</p>
-      ) : null}
-
       <div className="flex gap-2">
         <button
           type="submit"
@@ -174,6 +173,15 @@ export function PricingManager({
     PricingActionState,
     FormData
   >(updateTeacherContactAction, {});
+
+  useActionToast(state, {
+    successTitle: "Tarifa publicada",
+    errorTitle: "No se pudo publicar la tarifa",
+  });
+  useActionToast(contactState, {
+    successTitle: "Contacto actualizado",
+    errorTitle: "No se pudo guardar el contacto",
+  });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<PricingRow | null>(
     null
@@ -325,17 +333,6 @@ export function PricingManager({
               </div>
             </div>
 
-            {contactState.error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {contactState.error}
-              </p>
-            ) : null}
-            {contactState.success ? (
-              <p className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-[#0F766E]">
-                {contactState.success}
-              </p>
-            ) : null}
-
             <button
               type="submit"
               disabled={isSavingContact}
@@ -480,13 +477,6 @@ export function PricingManager({
             Usar como tarifa base sugerida por hora al marcar clases como
             &quot;Dictada&quot;
           </label>
-
-          {state.error ? (
-            <p className="text-sm text-red-700">{state.error}</p>
-          ) : null}
-          {state.success ? (
-            <p className="text-sm text-[#0F766E]">{state.success}</p>
-          ) : null}
 
           <button
             type="submit"

@@ -1,7 +1,8 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { FieldError } from "@/components/field-error";
 import {
   inputBorderClass,
@@ -34,6 +35,17 @@ export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
     completeOnboarding,
     initialState
   );
+
+  const lastStateRef = useRef(state);
+  useEffect(() => {
+    if (state === lastStateRef.current) return;
+    lastStateRef.current = state;
+    if (state.errors.form) {
+      toast.error("No pudimos guardar tus datos", {
+        description: state.errors.form,
+      });
+    }
+  }, [state]);
 
   const {
     register,
@@ -160,15 +172,6 @@ export function OnboardingForm({ email, initialValues }: OnboardingFormProps) {
           </p>
         )}
       </div>
-
-      {state.errors.form ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          {state.errors.form}
-        </div>
-      ) : null}
 
       <button
         type="submit"
