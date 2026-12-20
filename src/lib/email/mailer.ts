@@ -13,11 +13,41 @@ export interface SendEmailResult {
   errorMessage?: string;
 }
 
-export function getAppBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
+function isLocalhostUrl(raw: string): boolean {
+  return /^(https?:\/\/)?(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(
+    raw.trim()
+  );
+}
+
+function normalizeOrigin(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
   }
+  return `https://${trimmed}`;
+}
+
+export function getAppBaseUrl(): string {
+  const isVercel = process.env.VERCEL === "1";
+  const configured =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    "";
+
+  if (configured && (!isVercel || !isLocalhostUrl(configured))) {
+    return normalizeOrigin(configured);
+  }
+
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) {
+    return normalizeOrigin(vercelProd);
+  }
+
+  const vercelPreview = process.env.VERCEL_URL?.trim();
+  if (vercelPreview) {
+    return normalizeOrigin(vercelPreview);
+  }
+
   return "http://localhost:3000";
 }
 
