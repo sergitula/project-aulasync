@@ -24,6 +24,8 @@ async function AdminConfigContent() {
     default_capacity_mode: "strict" as const,
     default_mixed_capacity: 2,
     confirmation_lead_minutes: 120,
+    notify_student_on_admin_add: false,
+    notify_student_on_admin_remove: false,
     reminder_dispatch_mode: "automatic",
     earnings_reset_at: null,
     teacher_display_name: "Franco Tula",

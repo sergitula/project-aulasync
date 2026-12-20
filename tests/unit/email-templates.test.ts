@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAdminAddedBookingEmail,
+  buildAdminRemovedBookingEmail,
   buildConfirmationReminderEmail,
   buildLedgerVoidedEmail,
   buildSlotSuspendedEmail,
@@ -125,5 +127,32 @@ describe("email templates", () => {
     expect(mail.html).toContain("30 min antes");
     expect(mail.html).toContain("Pendiente de confirmación");
     expect(mail.html).toContain("Virtual");
+  });
+
+  it("genera correos opcionales de inscripción manual y eliminación de turno por docente", () => {
+    const added = buildAdminAddedBookingEmail({
+      studentName: "Lucas",
+      subjectName: "Química",
+      slotDateLabel: "lunes, 21 de diciembre",
+      startTime: "15:00",
+      endTime: "16:30",
+      modality: "presencial",
+      classesUrl: "http://localhost:3000/mis-clases",
+    });
+    expect(added.subject).toContain("Química");
+    expect(added.html).toContain("15:00 a 16:30");
+    expect(added.html).toContain("Presencial");
+
+    const removed = buildAdminRemovedBookingEmail({
+      studentName: "Lucas",
+      subjectName: "Química",
+      slotDateLabel: "lunes, 21 de diciembre",
+      startTime: "15:00",
+      endTime: "16:30",
+      scheduleUrl: "http://localhost:3000/horarios",
+    });
+    expect(removed.subject).toContain("dado de baja");
+    expect(removed.html).toContain("sin generar ningún cargo");
+    expect(removed.text).toContain("http://localhost:3000/horarios");
   });
 });

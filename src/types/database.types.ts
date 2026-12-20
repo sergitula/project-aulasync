@@ -22,6 +22,8 @@ export type Database = {
           default_mixed_capacity: number
           earnings_reset_at: string | null
           id: number
+          notify_student_on_admin_add: boolean
+          notify_student_on_admin_remove: boolean
           reminder_dispatch_mode: string
           teacher_display_name: string
           teacher_notification_email: string | null
@@ -40,6 +42,8 @@ export type Database = {
           default_mixed_capacity?: number
           earnings_reset_at?: string | null
           id?: number
+          notify_student_on_admin_add?: boolean
+          notify_student_on_admin_remove?: boolean
           reminder_dispatch_mode?: string
           teacher_display_name?: string
           teacher_notification_email?: string | null
@@ -57,6 +61,8 @@ export type Database = {
           default_mixed_capacity?: number
           earnings_reset_at?: string | null
           id?: number
+          notify_student_on_admin_add?: boolean
+          notify_student_on_admin_remove?: boolean
           reminder_dispatch_mode?: string
           teacher_display_name?: string
           teacher_notification_email?: string | null

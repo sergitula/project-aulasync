@@ -36,6 +36,7 @@ import {
   generateSlotsFromTemplates,
   markSessionNotTaughtByAdmin,
   markSessionTaughtByAdmin,
+  removeStudentBookingSessionByAdmin,
   revertSessionStatusByAdmin,
   sendSingleSessionReminderByAdmin,
   triggerPendingConfirmationsByAdmin,
@@ -265,6 +266,7 @@ function BookingRowItem({
   defaultBaseRate,
   pricingItems,
   currency,
+  notifyOnRemove,
 }: {
   booking: AdminSlotBooking;
   slot: AdminSlotWithBookings;
@@ -272,11 +274,13 @@ function BookingRowItem({
   defaultBaseRate: number | null;
   pricingItems: AdminPricingQuickItem[];
   currency: string;
+  notifyOnRemove: boolean;
 }) {
   const [showTaughtForm, setShowTaughtForm] = useState(false);
   const [confirmTaughtOpen, setConfirmTaughtOpen] = useState(false);
   const [confirmNotTaughtOpen, setConfirmNotTaughtOpen] = useState(false);
   const [confirmSendRemOpen, setConfirmSendRemOpen] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [taughtValidationError, setTaughtValidationError] = useState<
     string | null
   >(null);
@@ -292,6 +296,10 @@ function BookingRowItem({
     ScheduleActionState,
     FormData
   >(markSessionNotTaughtByAdmin, {});
+  const [removeState, removeAction, isRemoving] = useActionState<
+    ScheduleActionState,
+    FormData
+  >(removeStudentBookingSessionByAdmin, {});
 
   // Calcular todos los bloques activos de la sesión en este día
   const sessionBlocks = daySlots
@@ -455,6 +463,15 @@ function BookingRowItem({
           >
             No dictada
           </button>
+
+          <button
+            type="button"
+            onClick={() => setConfirmRemoveOpen(true)}
+            disabled={isRemoving}
+            className="rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+          >
+            {isRemoving ? "Quitando..." : "Quitar del turno"}
+          </button>
         </div>
       </div>
 
@@ -469,6 +486,12 @@ function BookingRowItem({
       ) : null}
       {notTaughtState.success ? (
         <p className="text-[11px] text-[#0F766E]">{notTaughtState.success}</p>
+      ) : null}
+      {removeState.error ? (
+        <p className="text-[11px] text-red-700">{removeState.error}</p>
+      ) : null}
+      {removeState.success ? (
+        <p className="text-[11px] text-[#0F766E]">{removeState.success}</p>
       ) : null}
 
       {showTaughtForm ? (
@@ -721,6 +744,45 @@ function BookingRowItem({
         />
       </ConfirmModal>
 
+      {/* Modal de confirmación para Quitar alumno del turno */}
+      <ConfirmModal
+        open={confirmRemoveOpen}
+        title={`¿Quitar a ${studentName} de este turno?`}
+        description={
+          <>
+            Se eliminará <strong>toda la reserva completa</strong> de{" "}
+            <strong>{studentName}</strong> ({selectedSubjects || booking.subject?.name || "Materia"},{" "}
+            {formatTimeShort(sessionStart)}–{formatTimeShort(sessionEnd)} ·{" "}
+            {formatDurationMinutes(totalSessionMinutes)}), liberando{" "}
+            {effectiveBlocks.length} bloque(s) sin generar cargos.{" "}
+            {notifyOnRemove && booking.student?.email ? (
+              <span className="mt-1 block font-medium text-amber-800 dark:text-amber-300">
+                Se enviará un correo avisando la baja a {booking.student.email}.
+              </span>
+            ) : (
+              <span className="mt-1 block text-slate-500">
+                No se enviará correo al alumno (podés activarlo en
+                Configuración).
+              </span>
+            )}
+          </>
+        }
+        confirmLabel="Sí, quitar del turno"
+        variant="danger"
+        isPending={isRemoving}
+        onCancel={() => setConfirmRemoveOpen(false)}
+        formAction={(fd) => {
+          setConfirmRemoveOpen(false);
+          removeAction(fd);
+        }}
+      >
+        <input
+          type="hidden"
+          name="session_group_id"
+          value={booking.session_group_id}
+        />
+      </ConfirmModal>
+
       {/* Modal de confirmación para Marcar No Dictada */}
       <ConfirmModal
         open={confirmNotTaughtOpen}
@@ -925,6 +987,7 @@ function AdminSlotCard({
               defaultBaseRate={defaultBaseRate}
               pricingItems={pricingItems}
               currency={settings.currency}
+              notifyOnRemove={settings.notify_student_on_admin_remove}
             />
           ))}
           {completedBookings.map((b) => {

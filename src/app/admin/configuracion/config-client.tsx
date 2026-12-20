@@ -21,6 +21,7 @@ import {
 } from "@/app/admin/horarios/actions";
 import {
   triggerTeacherRemindersNowAction,
+  updateAdminManualNotificationPrefsAction,
   updateTeacherNotificationSettingsAction,
   type ConfigActionState,
 } from "./actions";
@@ -54,6 +55,11 @@ export function ConfigAdminClient({
     ScheduleActionState,
     FormData
   >(triggerPendingConfirmationsByAdmin, {});
+  const [manualPrefsState, manualPrefsAction, isSavingManualPrefs] =
+    useActionState<ConfigActionState, FormData>(
+      updateAdminManualNotificationPrefsAction,
+      {}
+    );
   const [remLeadMinutes, setRemLeadMinutes] = useState<number>(
     settings.confirmation_lead_minutes
   );
@@ -209,6 +215,72 @@ export function ConfigAdminClient({
                 {remSettingsState.success}
               </p>
             ) : null}
+
+            {/* Avisos opcionales por inscripciones o bajas manuales del docente */}
+            <form
+              action={manualPrefsAction}
+              className="mt-6 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+            >
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Avisos por inscripciones o bajas manuales del docente
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Por defecto ambas opciones están{" "}
+                  <strong>desactivadas</strong>. Activá una o ambas si querés
+                  que el alumno reciba un correo cuando lo inscribís o lo quitás
+                  manualmente de un turno en la Agenda.
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-800">
+                <input
+                  type="checkbox"
+                  name="notify_student_on_admin_add"
+                  defaultChecked={settings.notify_student_on_admin_add}
+                  className="mt-0.5 rounded border-slate-300"
+                />
+                <span>
+                  <strong className="font-semibold">
+                    Notificar al alumno al inscribirlo manualmente a un turno
+                  </strong>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-800">
+                <input
+                  type="checkbox"
+                  name="notify_student_on_admin_remove"
+                  defaultChecked={settings.notify_student_on_admin_remove}
+                  className="mt-0.5 rounded border-slate-300"
+                />
+                <span>
+                  <strong className="font-semibold">
+                    Notificar al alumno al quitarlo / eliminar su reserva de un
+                    turno
+                  </strong>
+                </span>
+              </label>
+
+              {manualPrefsState.error ? (
+                <p className="text-xs text-red-700">{manualPrefsState.error}</p>
+              ) : null}
+              {manualPrefsState.success ? (
+                <p className="text-xs text-[#0F766E]">
+                  {manualPrefsState.success}
+                </p>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={isSavingManualPrefs}
+                className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#172554] disabled:opacity-60"
+              >
+                {isSavingManualPrefs
+                  ? "Guardando..."
+                  : "Guardar avisos por acciones manuales"}
+              </button>
+            </form>
 
             {/* Envíos manuales con confirmación */}
             <div className="mt-6 space-y-3 rounded-xl border border-slate-200 p-4">
