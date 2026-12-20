@@ -7,6 +7,8 @@ import { requireAdmin } from "@/lib/auth/session";
 import {
   addDaysIso,
   formatDurationMinutes,
+  formatIsoDateLong,
+  formatTimeShort,
   getDayOfWeekFromIso,
   getTodayIsoInTimeZone,
   minutesToPgTime,
@@ -14,6 +16,8 @@ import {
 } from "@/lib/date-utils";
 import { getAppBaseUrl, sendTransactionalEmail } from "@/lib/email/mailer";
 import {
+  buildAdminAddedBookingEmail,
+  buildAdminRemovedBookingEmail,
   buildConfirmationReminderEmail,
   buildSlotSuspendedEmail,
 } from "@/lib/email/templates";
@@ -1199,12 +1203,209 @@ export async function addStudentToSlotByAdmin(
     return { error: error.message };
   }
 
+  // Notificación opcional al alumno (desactivada por defecto en app_settings)
+  let notified = false;
+  try {
+    const { data: notifSettings } = await supabase
+      .from("app_settings")
+      .select("notify_student_on_admin_add")
+      .eq("id", 1)
+      .single();
+
+    if (notifSettings?.notify_student_on_admin_add) {
+      const [{ data: studentRow }, { data: slotRows }, { data: subjectRow }] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select("first_name, last_name, email")
+            .eq("id", studentId)
+            .maybeSingle(),
+          supabase
+            .from("schedule_slots")
+            .select("slot_date, start_time, end_time")
+            .in("id", slotIds)
+            .order("start_time", { ascending: true }),
+          supabase
+            .from("subjects")
+            .select("name")
+            .eq("id", subjectId)
+            .maybeSingle(),
+        ]);
+
+      if (studentRow?.email && slotRows && slotRows.length > 0) {
+        const studentName =
+          `${studentRow.first_name ?? ""} ${studentRow.last_name ?? ""}`.trim() ||
+          studentRow.email;
+        const mail = buildAdminAddedBookingEmail({
+          studentName,
+          subjectName: subjectRow?.name ?? "Clase particular",
+          slotDateLabel: formatIsoDateLong(slotRows[0].slot_date),
+          startTime: formatTimeShort(slotRows[0].start_time),
+          endTime: formatTimeShort(slotRows[slotRows.length - 1].end_time),
+          modality,
+          classesUrl: `${getAppBaseUrl()}/mis-clases`,
+        });
+        const res = await sendTransactionalEmail({
+          to: studentRow.email,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+        });
+        await supabase.from("notification_logs").insert({
+          notification_type: "admin_added_booking",
+          student_id: studentId,
+          recipient_email: studentRow.email,
+          subject: mail.subject,
+          status: res.status,
+          provider: res.provider ?? null,
+          error_message: res.errorMessage ?? null,
+        });
+        notified = res.status === "sent";
+      }
+    }
+  } catch {
+    // No bloquear la inscripción si falla el correo opcional
+  }
+
   revalidatePath("/admin/horarios");
   revalidatePath("/horarios");
   revalidatePath("/mis-clases");
+  revalidatePath("/admin");
   return {
     success: isException
-      ? `Alumno agregado como excepción manual (${slotIds.length} bloque/s).`
-      : `Alumno inscripto correctamente (${slotIds.length} bloque/s).`,
+      ? `Alumno agregado como excepción manual (${slotIds.length} bloque/s)${notified ? " · Correo enviado." : "."}`
+      : `Alumno inscripto correctamente (${slotIds.length} bloque/s)${notified ? " · Correo enviado." : "."}`,
+  };
+}
+
+export async function removeStudentBookingSessionByAdmin(
+  _prev: ScheduleActionState,
+  formData: FormData
+): Promise<ScheduleActionState> {
+  const { supabase } = await requireAdmin();
+  const sessionGroupId = String(formData.get("session_group_id") ?? "").trim();
+
+  if (!sessionGroupId) {
+    return { error: "Sesión inválida." };
+  }
+
+  // Leer datos antes de borrar para notificación opcional
+  const { data: sessionRows } = await supabase
+    .from("bookings")
+    .select(
+      `
+      id,
+      slot:schedule_slots!bookings_slot_id_fkey (
+        slot_date,
+        start_time,
+        end_time
+      ),
+      student:profiles!bookings_student_id_fkey (
+        first_name,
+        last_name,
+        email
+      ),
+      subject:subjects!bookings_subject_id_fkey (
+        name
+      )
+    `
+    )
+    .eq("session_group_id", sessionGroupId)
+    .in("status", ["booked", "confirmed"]);
+
+  const rows = (sessionRows ?? []) as unknown as Array<{
+    id: string;
+    slot: { slot_date: string; start_time: string; end_time: string } | null;
+    student: {
+      first_name: string | null;
+      last_name: string | null;
+      email: string | null;
+    } | null;
+    subject: { name: string } | null;
+  }>;
+
+  if (rows.length === 0) {
+    return { error: "No se encontraron bloques activos para eliminar." };
+  }
+
+  const { error } = await supabase
+    .from("bookings")
+    .delete()
+    .eq("session_group_id", sessionGroupId)
+    .in("status", ["booked", "confirmed"]);
+
+  if (error) {
+    return { error: "No se pudo eliminar la reserva del alumno." };
+  }
+
+  // Notificación opcional al alumno (desactivada por defecto en app_settings)
+  let notified = false;
+  try {
+    const { data: notifSettings } = await supabase
+      .from("app_settings")
+      .select("notify_student_on_admin_remove")
+      .eq("id", 1)
+      .single();
+
+    const student = rows[0]?.student;
+    const validSlots = rows
+      .map((r) => r.slot)
+      .filter(Boolean) as Array<{
+      slot_date: string;
+      start_time: string;
+      end_time: string;
+    }>;
+
+    if (
+      notifSettings?.notify_student_on_admin_remove &&
+      student?.email &&
+      validSlots.length > 0
+    ) {
+      validSlots.sort((a, b) => a.start_time.localeCompare(b.start_time));
+      const subjects = Array.from(
+        new Set(rows.map((r) => r.subject?.name).filter(Boolean))
+      );
+      const studentName =
+        `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() ||
+        student.email;
+
+      const mail = buildAdminRemovedBookingEmail({
+        studentName,
+        subjectName: subjects.join(" / ") || "Clase particular",
+        slotDateLabel: formatIsoDateLong(validSlots[0].slot_date),
+        startTime: formatTimeShort(validSlots[0].start_time),
+        endTime: formatTimeShort(validSlots[validSlots.length - 1].end_time),
+        scheduleUrl: `${getAppBaseUrl()}/horarios`,
+      });
+      const res = await sendTransactionalEmail({
+        to: student.email,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      });
+      await supabase.from("notification_logs").insert({
+        notification_type: "admin_removed_booking",
+        session_group_id: sessionGroupId,
+        recipient_email: student.email,
+        subject: mail.subject,
+        status: res.status,
+        provider: res.provider ?? null,
+        error_message: res.errorMessage ?? null,
+      });
+      notified = res.status === "sent";
+    }
+  } catch {
+    // No bloquear la eliminación si falla el correo opcional
+  }
+
+  revalidatePath("/admin/horarios");
+  revalidatePath("/horarios");
+  revalidatePath("/mis-clases");
+  revalidatePath("/admin");
+
+  return {
+    success: `Reserva eliminada (${rows.length} bloque/s liberado/s)${
+      notified ? " · Se notificó al alumno por correo." : "."
+    }`,
   };
 }

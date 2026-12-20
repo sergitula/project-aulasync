@@ -13,6 +13,7 @@ import Link from "next/link";
 import { LuInfo, LuMonitor, LuUser } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   formatDurationMinutes,
   formatIsoDateLong,
@@ -194,6 +195,11 @@ function SlotBookingForm({
     BookSlotActionState,
     FormData
   >(bookSlotAction, {});
+
+  useActionToast(state, {
+    successTitle: "Clase reservada",
+    errorTitle: "No se pudo reservar",
+  });
 
   const durationOptions = useMemo(
     () =>
@@ -430,17 +436,6 @@ function SlotBookingForm({
           ) : null}
         </div>
       )}
-
-      {state.error ? (
-        <p role="alert" className="text-xs text-red-700">
-          {state.error}
-        </p>
-      ) : null}
-      {state.success ? (
-        <p role="status" className="text-xs text-[#0F766E]">
-          {state.success}
-        </p>
-      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <button

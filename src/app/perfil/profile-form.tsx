@@ -1,7 +1,8 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { FieldError } from "@/components/field-error";
 import {
   inputBorderClass,
@@ -32,6 +33,21 @@ export function ProfileForm({ email, initialValues }: ProfileFormProps) {
     updateProfile,
     initialState
   );
+
+  const lastStateRef = useRef(state);
+  useEffect(() => {
+    if (state === lastStateRef.current) return;
+    lastStateRef.current = state;
+    if (state.errors.form) {
+      toast.error("No se pudo actualizar el perfil", {
+        description: state.errors.form,
+      });
+    } else if (state.saved) {
+      toast.success("Perfil actualizado", {
+        description: "Tus datos personales fueron guardados correctamente.",
+      });
+    }
+  }, [state]);
 
   const {
     register,
@@ -145,24 +161,6 @@ export function ProfileForm({ email, initialValues }: ProfileFormProps) {
         />
         <FieldError message={whatsappError} />
       </div>
-
-      {state.errors.form ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          {state.errors.form}
-        </div>
-      ) : null}
-
-      {state.saved ? (
-        <div
-          role="status"
-          className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-[#0F766E]"
-        >
-          Tus datos personales fueron actualizados correctamente.
-        </div>
-      ) : null}
 
       <div className="pt-1">
         <button

@@ -328,3 +328,88 @@ export function buildTeacherClassReminderEmail(params: {
 
   return { subject, html, text };
 }
+
+export function buildAdminAddedBookingEmail(params: {
+  studentName: string;
+  subjectName: string;
+  slotDateLabel: string;
+  startTime: string;
+  endTime: string;
+  modality?: "presencial" | "virtual";
+  classesUrl: string;
+}) {
+  const modalityLabel =
+    params.modality === "virtual" ? "Virtual" : "Presencial";
+  const subject = `El docente te asignó un turno: ${params.subjectName} (${params.startTime}–${params.endTime}) — AulaSync`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0F172A; padding: 24px;">
+      <p style="font-weight: 700; color: #1E3A8A; font-size: 15px; margin: 0 0 16px;">AulaSync</p>
+      <h1 style="font-size: 20px; margin: 0 0 12px;">Te inscribieron en un turno</h1>
+      <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0 0 16px;">
+        Hola ${escapeHtml(params.studentName)}, el docente te registró manualmente en el siguiente turno:
+      </p>
+      <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; font-size: 14px; line-height: 1.6;">
+        <p style="margin: 0;"><strong>Fecha:</strong> ${escapeHtml(params.slotDateLabel)}</p>
+        <p style="margin: 4px 0 0;"><strong>Horario:</strong> ${escapeHtml(params.startTime)} a ${escapeHtml(params.endTime)}</p>
+        <p style="margin: 4px 0 0;"><strong>Materia:</strong> ${escapeHtml(params.subjectName)} · <strong>Modalidad:</strong> ${escapeHtml(modalityLabel)}</p>
+      </div>
+      <div style="margin: 18px 0 24px;">
+        <a href="${escapeHtml(params.classesUrl)}" style="display: inline-block; background: #1E3A8A; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 20px; border-radius: 8px;">
+          Ver mis clases
+        </a>
+      </div>
+    </div>
+  `.trim();
+
+  const text = [
+    `Hola ${params.studentName},`,
+    `El docente te inscribió manualmente en un turno:`,
+    `Fecha: ${params.slotDateLabel} · ${params.startTime} a ${params.endTime}`,
+    `Materia: ${params.subjectName} (${modalityLabel})`,
+    `Ver tus clases en: ${params.classesUrl}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function buildAdminRemovedBookingEmail(params: {
+  studentName: string;
+  subjectName: string;
+  slotDateLabel: string;
+  startTime: string;
+  endTime: string;
+  scheduleUrl: string;
+}) {
+  const subject = `Turno dado de baja por el docente: ${params.subjectName} (${params.startTime}–${params.endTime}) — AulaSync`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0F172A; padding: 24px;">
+      <p style="font-weight: 700; color: #1E3A8A; font-size: 15px; margin: 0 0 16px;">AulaSync</p>
+      <h1 style="font-size: 20px; margin: 0 0 12px;">Tu reserva fue eliminada por el docente</h1>
+      <p style="font-size: 14px; line-height: 1.6; color: #334155; margin: 0 0 16px;">
+        Hola ${escapeHtml(params.studentName)}, te informamos que el docente quitó tu reserva del siguiente horario (sin generar ningún cargo en tu cuenta):
+      </p>
+      <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; font-size: 14px; line-height: 1.6;">
+        <p style="margin: 0;"><strong>Fecha:</strong> ${escapeHtml(params.slotDateLabel)}</p>
+        <p style="margin: 4px 0 0;"><strong>Horario:</strong> ${escapeHtml(params.startTime)} a ${escapeHtml(params.endTime)}</p>
+        <p style="margin: 4px 0 0;"><strong>Materia:</strong> ${escapeHtml(params.subjectName)}</p>
+      </div>
+      <div style="margin: 18px 0 24px;">
+        <a href="${escapeHtml(params.scheduleUrl)}" style="display: inline-block; background: #1E3A8A; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 20px; border-radius: 8px;">
+          Ver horarios disponibles
+        </a>
+      </div>
+    </div>
+  `.trim();
+
+  const text = [
+    `Hola ${params.studentName},`,
+    `El docente eliminó tu reserva del siguiente turno (sin generar cargos):`,
+    `Fecha: ${params.slotDateLabel} · ${params.startTime} a ${params.endTime}`,
+    `Materia: ${params.subjectName}`,
+    `Consultá otros horarios en: ${params.scheduleUrl}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}

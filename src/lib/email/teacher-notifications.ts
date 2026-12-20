@@ -100,11 +100,20 @@ export async function notifyTeacherOfBookingChange(
       agendaUrl,
     });
 
-    await sendTransactionalEmail({
+    const res = await sendTransactionalEmail({
       to: settings.teacher_notification_email.trim(),
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
+    });
+
+    await supabase.from("notification_logs").insert({
+      notification_type: "teacher_booking_change",
+      recipient_email: settings.teacher_notification_email.trim(),
+      subject: mail.subject,
+      status: res.status,
+      provider: res.provider ?? null,
+      error_message: res.errorMessage ?? null,
     });
   } catch {
     // No bloquear el flujo del alumno si falla SMTP
@@ -301,6 +310,15 @@ export async function sendTeacherUpcomingReminders(
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
+    });
+
+    await supabase.from("notification_logs").insert({
+      notification_type: "teacher_class_reminder",
+      recipient_email: teacherEmail,
+      subject: mail.subject,
+      status: res.status,
+      provider: res.provider ?? null,
+      error_message: res.errorMessage ?? null,
     });
 
     if (res.status === "sent") {

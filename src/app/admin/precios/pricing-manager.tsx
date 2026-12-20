@@ -2,9 +2,20 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { useForm } from "react-hook-form";
-import { LuChevronDown, LuPhone, LuPlus } from "react-icons/lu";
+import {
+  LuChevronDown,
+  LuEye,
+  LuEyeOff,
+  LuPhone,
+  LuPlus,
+  LuStar,
+  LuTrash2,
+} from "react-icons/lu";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
+import { MobileActionSheet } from "@/components/mobile-action-sheet";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validateNonNegativeAmount,
@@ -42,6 +53,11 @@ function EditPricingForm({
     PricingActionState,
     FormData
   >(updatePricingItem, {});
+
+  useActionToast(state, {
+    successTitle: "Tarifa actualizada",
+    errorTitle: "No se pudo actualizar la tarifa",
+  });
 
   return (
     <form
@@ -128,13 +144,6 @@ function EditPricingForm({
         </div>
       </div>
 
-      {state.error ? (
-        <p className="text-xs text-red-700">{state.error}</p>
-      ) : null}
-      {state.success ? (
-        <p className="text-xs text-[#0F766E]">{state.success}</p>
-      ) : null}
-
       <div className="flex gap-2">
         <button
           type="submit"
@@ -174,6 +183,15 @@ export function PricingManager({
     PricingActionState,
     FormData
   >(updateTeacherContactAction, {});
+
+  useActionToast(state, {
+    successTitle: "Tarifa publicada",
+    errorTitle: "No se pudo publicar la tarifa",
+  });
+  useActionToast(contactState, {
+    successTitle: "Contacto actualizado",
+    errorTitle: "No se pudo guardar el contacto",
+  });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<PricingRow | null>(
     null
@@ -325,17 +343,6 @@ export function PricingManager({
               </div>
             </div>
 
-            {contactState.error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {contactState.error}
-              </p>
-            ) : null}
-            {contactState.success ? (
-              <p className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-[#0F766E]">
-                {contactState.success}
-              </p>
-            ) : null}
-
             <button
               type="submit"
               disabled={isSavingContact}
@@ -481,13 +488,6 @@ export function PricingManager({
             &quot;Dictada&quot;
           </label>
 
-          {state.error ? (
-            <p className="text-sm text-red-700">{state.error}</p>
-          ) : null}
-          {state.success ? (
-            <p className="text-sm text-[#0F766E]">{state.success}</p>
-          ) : null}
-
           <button
             type="submit"
             disabled={isPending}
@@ -513,9 +513,9 @@ export function PricingManager({
         ) : (
           <ul className="divide-y divide-slate-100">
             {items.map((item) => (
-              <li key={item.id} className="px-6 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="space-y-1">
+              <li key={item.id} className="px-4 py-4 sm:px-6">
+                <div className="flex items-start justify-between gap-3 md:flex-wrap md:items-center md:gap-4">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-slate-900">
                         {item.title}
@@ -551,7 +551,74 @@ export function PricingManager({
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  {/* Acciones compactas en móvil (< md) */}
+                  <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingId(editingId === item.id ? null : item.id)
+                      }
+                      className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      {editingId === item.id ? "Cerrar" : "Editar"}
+                    </button>
+
+                    <MobileActionSheet
+                      title={item.title}
+                      subtitle={formatCurrency(Number(item.price_amount), currency)}
+                      triggerLabel={`Más acciones para ${item.title}`}
+                      items={[
+                        {
+                          id: "base-rate",
+                          label: "Usar como tarifa base por hora",
+                          icon: <LuStar className="h-4 w-4" />,
+                          hidden: item.is_default_base_rate,
+                          onSelect: () => {
+                            const fd = new FormData();
+                            fd.set("id", item.id);
+                            startTransition(async () => {
+                              await setDefaultBaseRateAction(fd);
+                              toast.success("Tarifa base actualizada");
+                            });
+                          },
+                        },
+                        {
+                          id: "toggle-active",
+                          label: item.is_active
+                            ? "Ocultar de la cartelera"
+                            : "Mostrar en la cartelera",
+                          icon: item.is_active ? (
+                            <LuEyeOff className="h-4 w-4" />
+                          ) : (
+                            <LuEye className="h-4 w-4" />
+                          ),
+                          onSelect: () => {
+                            const fd = new FormData();
+                            fd.set("id", item.id);
+                            fd.set("next_active", String(!item.is_active));
+                            startTransition(async () => {
+                              await togglePricingItemActiveAction(fd);
+                              toast.success(
+                                item.is_active
+                                  ? "Tarifa ocultada"
+                                  : "Tarifa visible nuevamente"
+                              );
+                            });
+                          },
+                        },
+                        {
+                          id: "delete",
+                          label: "Eliminar tarifa",
+                          icon: <LuTrash2 className="h-4 w-4" />,
+                          variant: "danger",
+                          onSelect: () => setConfirmDeleteItem(item),
+                        },
+                      ]}
+                    />
+                  </div>
+
+                  {/* Acciones en escritorio (>= md) intactas */}
+                  <div className="hidden flex-wrap items-center gap-2 md:flex">
                     {!item.is_default_base_rate ? (
                       <form action={setDefaultBaseRateAction}>
                         <input type="hidden" name="id" value={item.id} />

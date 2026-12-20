@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { LuBell, LuCircleCheck, LuClock } from "react-icons/lu";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   sendSingleSessionReminderByAdmin,
   type ScheduleActionState,
@@ -24,6 +25,11 @@ export function UpcomingSessionNotifyButton({
     ScheduleActionState,
     FormData
   >(sendSingleSessionReminderByAdmin, {});
+
+  useActionToast(state, {
+    successTitle: "Recordatorio enviado",
+    errorTitle: "No se pudo notificar",
+  });
 
   useEffect(() => {
     if (state.success) {
@@ -95,10 +101,6 @@ export function UpcomingSessionNotifyButton({
           <span className="text-[11px] text-slate-400">Sin correo</span>
         )}
       </div>
-
-      {state.error ? (
-        <p className="text-[11px] text-red-700">{state.error}</p>
-      ) : null}
     </div>
   );
 }

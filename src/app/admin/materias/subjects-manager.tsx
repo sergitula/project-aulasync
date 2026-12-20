@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { toast } from "sonner";
 import type { Database } from "@/types/database.types";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   createSubject,
   renameSubject,
@@ -16,6 +18,10 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
     SubjectActionResult,
     FormData
   >(createSubject, {});
+  useActionToast(state, {
+    successTitle: "Materia agregada",
+    errorTitle: "No se pudo agregar",
+  });
   const [editingId, setEditingId] = useState<string | null>(null);
 
   return (
@@ -47,17 +53,6 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
             {isPending ? "Agregando..." : "Agregar materia"}
           </button>
         </form>
-
-        {state.error ? (
-          <p role="alert" className="mt-3 text-sm text-red-700">
-            {state.error}
-          </p>
-        ) : null}
-        {state.success ? (
-          <p role="status" className="mt-3 text-sm text-[#0F766E]">
-            {state.success}
-          </p>
-        ) : null}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
@@ -84,6 +79,7 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
                     action={async (fd) => {
                       await renameSubject(fd);
                       setEditingId(null);
+                      toast.success("Materia renombrada");
                     }}
                     className="flex flex-1 flex-wrap items-center gap-2"
                   >

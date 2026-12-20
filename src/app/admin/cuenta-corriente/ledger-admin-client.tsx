@@ -6,6 +6,7 @@ import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { formatCurrency } from "@/lib/format-currency";
+import { useActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validatePositiveAmount,
@@ -80,6 +81,19 @@ export function LedgerAdminClient({
     LedgerActionState,
     FormData
   >(deleteLedgerEntryByAdmin, {});
+
+  useActionToast(state, {
+    successTitle: "Pago registrado",
+    errorTitle: "No se pudo registrar el pago",
+  });
+  useActionToast(chargeState, {
+    successTitle: "Deuda previa registrada",
+    errorTitle: "No se pudo registrar la deuda",
+  });
+  useActionToast(voidState, {
+    successTitle: "Movimiento anulado",
+    errorTitle: "No se pudo anular",
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null);
@@ -423,13 +437,6 @@ export function LedgerAdminClient({
               </div>
             </div>
 
-            {state.error ? (
-              <p className="text-sm text-red-700">{state.error}</p>
-            ) : null}
-            {state.success ? (
-              <p className="text-sm text-[#0F766E]">{state.success}</p>
-            ) : null}
-
             <button
               type="submit"
               disabled={isPending}
@@ -553,13 +560,6 @@ export function LedgerAdminClient({
               </div>
             </div>
 
-            {chargeState.error ? (
-              <p className="text-sm text-red-700">{chargeState.error}</p>
-            ) : null}
-            {chargeState.success ? (
-              <p className="text-sm text-[#0F766E]">{chargeState.success}</p>
-            ) : null}
-
             <button
               type="submit"
               disabled={isCharging}
@@ -573,7 +573,7 @@ export function LedgerAdminClient({
 
       {/* Saldos por alumno */}
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
           <h2 className="text-base font-semibold text-slate-900">
             Saldos por cuenta ({balances.length})
           </h2>
@@ -593,38 +593,31 @@ export function LedgerAdminClient({
             No hay alumnos registrados todavía.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="px-6 py-3">Alumno</th>
-                  <th className="px-4 py-3 text-right">Cargos (Dictadas)</th>
-                  <th className="px-4 py-3 text-right">Pagos</th>
-                  <th className="px-6 py-3 text-right">Saldo actual</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {balances.map((row) => {
-                  const isSelected = selectedStudentId === row.student.id;
-                  let badge = {
-                    text: "Al día",
-                    cls: "bg-teal-50 text-[#0F766E]",
+          <>
+            {/* Vista móvil (< md): tarjetas tocables sin scroll horizontal */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {balances.map((row) => {
+                const isSelected = selectedStudentId === row.student.id;
+                let badge = {
+                  text: "Al día",
+                  cls: "bg-teal-50 text-[#0F766E]",
+                };
+                if (row.balance > 0) {
+                  badge = {
+                    text: `Debe ${formatCurrency(row.balance, currency)}`,
+                    cls: "bg-amber-50 text-amber-800",
                   };
-                  if (row.balance > 0) {
-                    badge = {
-                      text: `Debe ${formatCurrency(row.balance, currency)}`,
-                      cls: "bg-amber-50 text-amber-800",
-                    };
-                  } else if (row.balance < 0) {
-                    badge = {
-                      text: `A favor ${formatCurrency(Math.abs(row.balance), currency)}`,
-                      cls: "bg-blue-50 text-[#1E3A8A]",
-                    };
-                  }
+                } else if (row.balance < 0) {
+                  badge = {
+                    text: `A favor ${formatCurrency(Math.abs(row.balance), currency)}`,
+                    cls: "bg-blue-50 text-[#1E3A8A]",
+                  };
+                }
 
-                  return (
-                    <tr
-                      key={row.student.id}
+                return (
+                  <li key={row.student.id}>
+                    <button
+                      type="button"
                       onClick={() =>
                         setSelectedStudentId(
                           isSelected ? "all" : row.student.id
@@ -632,39 +625,113 @@ export function LedgerAdminClient({
                       }
                       className={
                         isSelected
-                          ? "cursor-pointer bg-blue-50/50"
-                          : "cursor-pointer hover:bg-slate-50"
+                          ? "w-full bg-blue-50/50 px-4 py-3.5 text-left transition-colors"
+                          : "w-full px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
                       }
                     >
-                      <td className="px-6 py-3.5 font-medium text-slate-900">
-                        <span className="inline-flex items-center gap-2">
-                          <span>{studentDisplayName(row.student)}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-slate-900">
+                          <span className="truncate text-sm">
+                            {studentDisplayName(row.student)}
+                          </span>
                           {row.student.role === "admin" ? (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                               Admin
                             </span>
                           ) : null}
                         </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-700">
-                        {formatCurrency(row.charges, currency)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-xs text-[#0F766E]">
-                        {formatCurrency(row.payments, currency)}
-                      </td>
-                      <td className="px-6 py-3.5 text-right">
                         <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ${badge.cls}`}
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${badge.cls}`}
                         >
                           {badge.text}
                         </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-slate-500">
+                        Cargos: {formatCurrency(row.charges, currency)} · Pagos:{" "}
+                        <span className="text-[#0F766E]">
+                          {formatCurrency(row.payments, currency)}
+                        </span>
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Vista escritorio (>= md) intacta */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                    <th className="px-6 py-3">Alumno</th>
+                    <th className="px-4 py-3 text-right">Cargos (Dictadas)</th>
+                    <th className="px-4 py-3 text-right">Pagos</th>
+                    <th className="px-6 py-3 text-right">Saldo actual</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {balances.map((row) => {
+                    const isSelected = selectedStudentId === row.student.id;
+                    let badge = {
+                      text: "Al día",
+                      cls: "bg-teal-50 text-[#0F766E]",
+                    };
+                    if (row.balance > 0) {
+                      badge = {
+                        text: `Debe ${formatCurrency(row.balance, currency)}`,
+                        cls: "bg-amber-50 text-amber-800",
+                      };
+                    } else if (row.balance < 0) {
+                      badge = {
+                        text: `A favor ${formatCurrency(Math.abs(row.balance), currency)}`,
+                        cls: "bg-blue-50 text-[#1E3A8A]",
+                      };
+                    }
+
+                    return (
+                      <tr
+                        key={row.student.id}
+                        onClick={() =>
+                          setSelectedStudentId(
+                            isSelected ? "all" : row.student.id
+                          )
+                        }
+                        className={
+                          isSelected
+                            ? "cursor-pointer bg-blue-50/50"
+                            : "cursor-pointer hover:bg-slate-50"
+                        }
+                      >
+                        <td className="px-6 py-3.5 font-medium text-slate-900">
+                          <span className="inline-flex items-center gap-2">
+                            <span>{studentDisplayName(row.student)}</span>
+                            {row.student.role === "admin" ? (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                Admin
+                              </span>
+                            ) : null}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-700">
+                          {formatCurrency(row.charges, currency)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-xs text-[#0F766E]">
+                          {formatCurrency(row.payments, currency)}
+                        </td>
+                        <td className="px-6 py-3.5 text-right">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ${badge.cls}`}
+                          >
+                            {badge.text}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -675,14 +742,6 @@ export function LedgerAdminClient({
             <h2 className="text-base font-semibold text-slate-900">
               Libro Mayor — Movimientos ({filteredEntries.length})
             </h2>
-            {voidState.error ? (
-              <p className="mt-1.5 text-xs text-red-700">{voidState.error}</p>
-            ) : null}
-            {voidState.success ? (
-              <p className="mt-1.5 text-xs text-[#0F766E]">
-                {voidState.success}
-              </p>
-            ) : null}
           </div>
 
           <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -721,7 +780,7 @@ export function LedgerAdminClient({
               const st = studentMap.get(entry.student_id);
               const isCharge = entry.entry_type === "charge";
               return (
-                <li key={entry.id} className="space-y-3 px-6 py-3.5 text-sm">
+                <li key={entry.id} className="space-y-3 px-4 py-3.5 text-sm sm:px-6">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -746,7 +805,7 @@ export function LedgerAdminClient({
                       ) : null}
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
                       <span
                         className={`font-mono text-sm font-semibold ${
                           isCharge ? "text-slate-900" : "text-[#0F766E]"
@@ -758,7 +817,7 @@ export function LedgerAdminClient({
                       <button
                         type="button"
                         onClick={() => setVoidingEntryId(entry.id)}
-                        className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                        className="min-h-8 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 md:min-h-0 md:rounded md:px-2 md:py-1 md:font-normal md:text-slate-500"
                       >
                         Anular
                       </button>

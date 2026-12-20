@@ -92,3 +92,34 @@ export async function triggerTeacherRemindersNowAction(): Promise<ConfigActionSt
     success: `Se envió ${summary.sent} recordatorio(s) de clase próxima al correo del docente.`,
   };
 }
+
+export async function updateAdminManualNotificationPrefsAction(
+  _prev: ConfigActionState,
+  formData: FormData
+): Promise<ConfigActionState> {
+  const { supabase } = await requireAdmin();
+  const notifyOnAdd = formData.get("notify_student_on_admin_add") === "on";
+  const notifyOnRemove =
+    formData.get("notify_student_on_admin_remove") === "on";
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({
+      notify_student_on_admin_add: notifyOnAdd,
+      notify_student_on_admin_remove: notifyOnRemove,
+    })
+    .eq("id", 1);
+
+  if (error) {
+    return {
+      error: "No se pudieron guardar las preferencias de notificaciones manuales.",
+    };
+  }
+
+  revalidatePath("/admin/configuracion");
+  revalidatePath("/admin/horarios");
+  return {
+    success:
+      "Preferencias de notificación por inscripciones/bajas manuales guardadas.",
+  };
+}
