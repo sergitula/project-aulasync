@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { LuInfo, LuMonitor, LuUser } from "react-icons/lu";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import type { Database } from "@/types/database.types";
 import { useActionToast } from "@/lib/use-action-toast";
@@ -1243,6 +1244,9 @@ export function ScheduleGridClient({
           startCancelTransition(async () => {
             await cancelOwnBookingSessionAction(fd);
             setCancelConfirmSession(null);
+            toast.success("Reserva cancelada", {
+              description: "El horario quedó libre nuevamente en la grilla.",
+            });
           });
         }}
       >

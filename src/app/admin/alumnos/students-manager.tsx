@@ -14,10 +14,11 @@ import {
   LuUserCheck,
   LuUserPlus,
 } from "react-icons/lu";
+import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
-import { useActionToast } from "@/lib/use-action-toast";
+import { withActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
   inputBorderClass,
@@ -112,15 +113,16 @@ function EditStudentRow({
   student: ProfileRow;
   onDone: () => void;
 }) {
-  const [state, formAction, isPending] = useActionState<
+  const [, formAction, isPending] = useActionState<
     StudentActionState,
     FormData
-  >(updateStudentByAdmin, {});
-
-  useActionToast(state, {
-    successTitle: "Alumno actualizado",
-    errorTitle: "No se pudo actualizar el alumno",
-  });
+  >(
+    withActionToast(updateStudentByAdmin, {
+      successTitle: "Alumno actualizado",
+      errorTitle: "No se pudo actualizar el alumno",
+    }),
+    {}
+  );
 
   const isGoogleLinked = Boolean(student.auth_user_id);
 
@@ -240,39 +242,46 @@ function StudentRow({
     "delete" | "archive" | null
   >(null);
 
-  const [delState, delAction, isDeleting] = useActionState<
+  const [, delAction, isDeleting] = useActionState<
     StudentActionState,
     FormData
-  >(deleteStudentByAdmin, {});
-  const [toggleState, toggleAction, isToggling] = useActionState<
+  >(
+    withActionToast(deleteStudentByAdmin, {
+      successTitle: "Alumno eliminado",
+      errorTitle: "No se pudo eliminar el alumno",
+    }),
+    {}
+  );
+  const [, toggleAction, isToggling] = useActionState<
     StudentActionState,
     FormData
-  >(toggleStudentActiveByAdmin, {});
-  const [canBookState, canBookAction, isTogglingCanBook] = useActionState<
+  >(
+    withActionToast(toggleStudentActiveByAdmin, {
+      successTitle: "Estado del alumno actualizado",
+      errorTitle: "No se pudo cambiar el estado",
+    }),
+    {}
+  );
+  const [, canBookAction, isTogglingCanBook] = useActionState<
     StudentActionState,
     FormData
-  >(toggleStudentCanBookByAdmin, {});
-  const [linkState, linkAction, isLinking] = useActionState<
+  >(
+    withActionToast(toggleStudentCanBookByAdmin, {
+      successTitle: "Permiso de reserva actualizado",
+      errorTitle: "No se pudo actualizar el permiso",
+    }),
+    {}
+  );
+  const [, linkAction, isLinking] = useActionState<
     StudentActionState,
     FormData
-  >(linkParentToStudentAction, {});
-
-  useActionToast(delState, {
-    successTitle: "Alumno eliminado",
-    errorTitle: "No se pudo eliminar el alumno",
-  });
-  useActionToast(toggleState, {
-    successTitle: "Estado del alumno actualizado",
-    errorTitle: "No se pudo cambiar el estado",
-  });
-  useActionToast(canBookState, {
-    successTitle: "Permiso de reserva actualizado",
-    errorTitle: "No se pudo actualizar el permiso",
-  });
-  useActionToast(linkState, {
-    successTitle: "Vínculo familiar guardado",
-    errorTitle: "No se pudo crear el vínculo familiar",
-  });
+  >(
+    withActionToast(linkParentToStudentAction, {
+      successTitle: "Vínculo familiar guardado",
+      errorTitle: "No se pudo crear el vínculo familiar",
+    }),
+    {}
+  );
 
   const linkableStudents = useMemo(
     () =>
@@ -346,7 +355,12 @@ function StudentRow({
               {item.linkedChildren.map((child) => (
                 <form
                   key={child.linkId}
-                  action={unlinkParentFromStudentAction}
+                  action={async (fd) => {
+                    await unlinkParentFromStudentAction(fd);
+                    toast.success("Vínculo familiar eliminado", {
+                      description: `Se desvinculó de ${child.studentName}.`,
+                    });
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-violet-300/60 bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-medium text-violet-800 dark:border-violet-400/35 dark:text-violet-300"
                 >
                   <input type="hidden" name="link_id" value={child.linkId} />
@@ -692,15 +706,16 @@ export function StudentsManager({
 }: {
   students: StudentWithActivity[];
 }) {
-  const [createState, createAction, isCreating] = useActionState<
+  const [, createAction, isCreating] = useActionState<
     StudentActionState,
     FormData
-  >(createManualStudent, {});
-
-  useActionToast(createState, {
-    successTitle: "Alumno registrado",
-    errorTitle: "No se pudo registrar el alumno",
-  });
+  >(
+    withActionToast(createManualStudent, {
+      successTitle: "Alumno registrado",
+      errorTitle: "No se pudo registrar el alumno",
+    }),
+    {}
+  );
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [showCreateForm, setShowCreateForm] = useState(false);
