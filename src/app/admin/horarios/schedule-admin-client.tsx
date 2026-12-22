@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
-import Link from "next/link";
 import {
   LuBan,
   LuBell,
@@ -19,7 +18,6 @@ import {
   LuCircleX,
   LuFilter,
   LuPlus,
-  LuSettings,
   LuSlidersHorizontal,
   LuTrash2,
   LuUserMinus,
@@ -1953,32 +1951,20 @@ export function ScheduleAdminClient({
 
   return (
     <div className="space-y-5 md:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div className="no-scrollbar inline-flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">
+      <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 md:flex-row md:items-center md:justify-between">
+        <div className="no-scrollbar inline-flex max-w-full flex-nowrap gap-1 self-start overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 md:self-auto">
           {tabButton("agenda", "Agenda de turnos", visibleSlots.length)}
           {tabButton("templates", "Plantilla semanal", templates.length)}
         </div>
-        <Link
-          href="/admin/configuracion"
-          title="Abrir Notificaciones y configuración"
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
-        >
-          <LuSettings className="h-3.5 w-3.5" />
-          <span>Configuración</span>
-        </Link>
-      </div>
 
-      {/* TAB 1: AGENDA */}
-      {tab === "agenda" ? (
-        <div className="space-y-4 md:space-y-5">
-          {/* Botones de herramientas centrados: 1 primario sólido + 1 secundario neutro */}
-          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-center md:gap-2.5">
+        {tab === "agenda" ? (
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2">
             <button
               type="button"
               onClick={() =>
                 setOpenToolPanel((p) => (p === "single" ? "none" : "single"))
               }
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554] md:min-h-0 md:gap-2 md:px-4 md:py-2.5"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554] md:min-h-0 md:gap-2 md:px-4 md:py-2"
             >
               <LuPlus className="h-4 w-4 shrink-0" />
               <span className="truncate">Agregar franja</span>
@@ -1991,14 +1977,20 @@ export function ScheduleAdminClient({
               }
               className={
                 openToolPanel === "range"
-                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E3A8A] bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#1E3A8A] md:min-h-0 md:gap-2 md:px-4 md:py-2.5"
-                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:gap-2 md:px-4 md:py-2.5"
+                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E3A8A] bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#1E3A8A] md:min-h-0 md:gap-2 md:px-4 md:py-2"
+                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:gap-2 md:px-4 md:py-2"
               }
             >
               <LuSlidersHorizontal className="h-4 w-4 shrink-0" />
               <span className="truncate">Acciones por rango</span>
             </button>
           </div>
+        ) : null}
+      </div>
+
+      {/* TAB 1: AGENDA */}
+      {tab === "agenda" ? (
+        <div className="space-y-4 md:space-y-5">
 
           {openToolPanel === "single" ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
@@ -2554,14 +2546,14 @@ export function ScheduleAdminClient({
                 </div>
               ) : null}
 
-              {/* Barra completa de escritorio (>= md) con micro-labels claros */}
-              <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
+              {/* Barra completa de escritorio (>= md) dentro de un recuadro contenedor */}
+              <div className="hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs md:flex">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-medium text-slate-500">
                       Turno:
                     </span>
-                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                       {(
                         [
                           { id: "all", label: "Todos" },
@@ -2589,7 +2581,7 @@ export function ScheduleAdminClient({
                     <span className="text-[11px] font-medium text-slate-500">
                       Estado:
                     </span>
-                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                       {(
                         [
                           { id: "all", label: "Todos" },
@@ -2633,7 +2625,7 @@ export function ScheduleAdminClient({
                   <span className="text-[11px] font-medium text-slate-500">
                     Vista:
                   </span>
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                     <button
                       type="button"
                       onClick={() => setAgendaView("list")}

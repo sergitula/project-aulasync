@@ -65,7 +65,7 @@ const ADMIN_ITEMS = [
   { href: "/admin", label: "Resumen", icon: LuLayoutDashboard },
   { href: "/admin/horarios", label: "Agenda", icon: LuCalendarDays },
   { href: "/admin/cuenta-corriente", label: "Cuenta corriente", icon: LuWallet },
-  { href: "/admin/precios", label: "Admin precios", icon: LuTag },
+  { href: "/admin/precios", label: "Precios", icon: LuTag },
   { href: "/admin/alumnos", label: "Alumnos", icon: LuUsers },
   { href: "/admin/materias", label: "Materias", icon: LuBookOpen },
   { href: "/admin/reportes", label: "Reportes Excel", icon: LuFileSpreadsheet },
@@ -100,27 +100,21 @@ export function AppNavbarClient({
   const pathname = usePathname();
   const currentPath = pathname || activePath;
 
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const adminMenuRef = useRef<HTMLDivElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleOutsideClick(event: PointerEvent) {
       const target = event.target as Node | null;
       if (!target) return;
-      if (adminMenuRef.current && !adminMenuRef.current.contains(target)) {
-        setAdminMenuOpen(false);
-      }
       if (profileMenuRef.current && !profileMenuRef.current.contains(target)) {
         setProfileMenuOpen(false);
       }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setAdminMenuOpen(false);
         setProfileMenuOpen(false);
         setMobileOpen(false);
       }
@@ -217,51 +211,16 @@ export function AppNavbarClient({
               </>
             ) : null}
 
-            {/* Menú desplegable único para Panel Docente */}
+            {/* Acceso directo a Panel docente en escritorio (sub-barra visible al ingresar) */}
             {role === "admin" && profileCompleted ? (
-              <div ref={adminMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminMenuOpen((v) => !v);
-                    setProfileMenuOpen(false);
-                  }}
-                  className={linkCls(isAdminRoute)}
-                >
-                  <LuLayoutDashboard className="h-4 w-4" />
-                  <span>Panel docente</span>
-                  <LuChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      adminMenuOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                {adminMenuOpen ? (
-                  <div className="absolute left-0 z-40 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-[#222C3A] dark:bg-[#11161F]">
-                    {ADMIN_ITEMS.map((item) => {
-                      const Icon = item.icon;
-                      const active = currentPath === item.href;
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          prefetch={false}
-                          onClick={() => setAdminMenuOpen(false)}
-                          className={
-                            active
-                              ? "flex items-center gap-2.5 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-[#6EE7B7]"
-                              : "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#1A2230]"
-                          }
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span>{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
+              <Link
+                href="/admin"
+                prefetch={false}
+                className={linkCls(isAdminRoute)}
+              >
+                <LuLayoutDashboard className="h-4 w-4" />
+                <span>Panel docente</span>
+              </Link>
             ) : null}
           </nav>
         </div>
@@ -296,10 +255,7 @@ export function AppNavbarClient({
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setProfileMenuOpen((v) => !v);
-                  setAdminMenuOpen(false);
-                }}
+                onClick={() => setProfileMenuOpen((v) => !v)}
                 aria-label="Abrir menú de perfil"
                 className="flex items-center gap-2 rounded-full border border-slate-200 bg-white p-0.5 pr-2 transition-colors hover:border-emerald-500/50 dark:border-[#222C3A] dark:bg-[#11161F]"
               >
@@ -406,9 +362,9 @@ export function AppNavbarClient({
         </div>
       </div>
 
-      {/* Sub-barra compacta dentro de /admin/* para cambiar de sección en 1 clic */}
+      {/* Sub-barra compacta solo en escritorio (>= md) dentro de /admin/*; en móvil se navega desde el menú ☰ */}
       {role === "admin" && profileCompleted && isAdminRoute ? (
-        <div className="border-t border-slate-200 bg-slate-50/80 dark:border-[#1D2533] dark:bg-[#0D121A]">
+        <div className="hidden border-t border-slate-200 bg-slate-50/80 md:block dark:border-[#1D2533] dark:bg-[#0D121A]">
           <div className="mx-auto flex w-full max-w-6xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
             {ADMIN_ITEMS.map((item) => {
               const Icon = item.icon;

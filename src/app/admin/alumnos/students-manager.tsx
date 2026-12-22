@@ -800,15 +800,28 @@ export function StudentsManager({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Alumnos
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Editá los datos reales de tus alumnos, controlá su período de
+            inactividad, registrá alumnos manuales o gestioná archivos y
+            eliminaciones.
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554] sm:shrink-0"
         >
           <LuUserPlus className="h-4 w-4" />
-          <span>Registrar alumno manual</span>
+          <span>
+            {showCreateForm ? "Cerrar alta manual" : "Registrar alumno manual"}
+          </span>
         </button>
       </div>
 

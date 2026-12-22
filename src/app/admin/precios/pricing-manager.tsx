@@ -239,35 +239,49 @@ export function PricingManager({
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            setShowCreateForm((v) => !v);
-            setShowContactForm(false);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59]"
-        >
-          <LuPlus className="h-4 w-4" />
-          <span>{showCreateForm ? "Cerrar nueva tarifa" : "Nueva tarifa"}</span>
-        </button>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Precios y promociones
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Definí las tarifas visibles en la cartelera pública y cuál es la
+            tarifa base por hora sugerida al marcar clases dictadas.
+          </p>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setShowContactForm((v) => !v);
-            setShowCreateForm(false);
-          }}
-          className={
-            showContactForm
-              ? "inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/12 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors dark:text-[#6EE7B7]"
-              : "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-          }
-        >
-          <LuPhone className="h-3.5 w-3.5" />
-          <span>Contacto del docente</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateForm((v) => !v);
+              setShowContactForm(false);
+            }}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59] sm:flex-none"
+          >
+            <LuPlus className="h-4 w-4" />
+            <span>
+              {showCreateForm ? "Cerrar nueva tarifa" : "Nueva tarifa"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowContactForm((v) => !v);
+              setShowCreateForm(false);
+            }}
+            className={
+              showContactForm
+                ? "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/12 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors sm:flex-none dark:text-[#6EE7B7]"
+                : "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:flex-none"
+            }
+          >
+            <LuPhone className="h-3.5 w-3.5" />
+            <span>Contacto del docente</span>
+          </button>
+        </div>
       </div>
 
       {showContactForm ? (

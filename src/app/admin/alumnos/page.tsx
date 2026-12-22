@@ -138,17 +138,6 @@ async function AdminStudentsContent() {
     <>
       <AppNavbar role="admin" profileCompleted activePath="/admin/alumnos" />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
-        <div className="mb-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Alumnos
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Editá los datos reales de tus alumnos, controlá su período de
-            inactividad, registrá alumnos manuales o gestioná bajas y
-            eliminaciones.
-          </p>
-        </div>
-
         <StudentsManager students={enrichedStudents} />
       </main>
     </>

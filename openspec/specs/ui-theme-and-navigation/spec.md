@@ -218,3 +218,16 @@ El sistema MUST garantizar contraste correcto en modo oscuro para tablas y estad
 #### Scenario: Reportes seleccionables y Configuración unificada
 - **WHEN** el docente opera en `/admin/reportes` y `/admin/configuracion`
 - **THEN** en Reportes puede seleccionar cualquiera de las 3 tarjetas y descargar mediante un único botón primario centrado debajo; en Configuración → Alumnos oculta la antelación en modo Manual, guarda preferencias y avisos manuales con un solo botón `Guardar cambios`, separa claramente las dos opciones de envío manual, y en Docente/Global distribuye los campos sin espacio vacío sobrante.
+
+### Requirement: Navegación administrativa sin redundancia y acciones alineadas al encabezado (Fase 5)
+El sistema MUST eliminar menús duplicados en el navbar del docente (sub-barra solo en escritorio sin dropdown repetido, menú hamburguesa en móvil) y alinear consistentemente los botones primarios de acción a la derecha del encabezado o barra de pestañas en `Agenda`, `Cuenta corriente`, `Precios`, `Alumnos` y `Materias`, encerrando los filtros de `Agenda` en un recuadro contenedor.
+
+#### Scenario: Navbar del docente en escritorio y móvil
+- **WHEN** el docente navega por `/admin/*` en escritorio (`>= md`)
+- **THEN** el enlace `Panel docente` del navbar lleva directamente a `/admin` sin abrir un desplegable redundante, y la sub-barra horizontal muestra las 8 secciones (con etiqueta `Precios`).
+- **WHEN** el docente navega por `/admin/*` en móvil (`< md`)
+- **THEN** la sub-barra horizontal no se renderiza y toda la navegación del panel se accede desde el menú hamburguesa (`☰`).
+
+#### Scenario: Encabezados y barra de filtros consistentes en Panel Docente
+- **WHEN** el docente abre `Agenda`, `Cuenta corriente`, `Precios`, `Alumnos` o `Materias`
+- **THEN** visualiza el título a la izquierda y los botones de acción alineados a la derecha en la misma cabecera (o a la derecha de las pestañas en `Agenda`), y en `Agenda` los filtros se presentan dentro de un recuadro contenedor uniforme.

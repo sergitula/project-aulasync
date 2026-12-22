@@ -31,11 +31,20 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Materias
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Administrá las materias disponibles para tus clases particulares.
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59]"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59] sm:shrink-0"
         >
           <LuPlus className="h-4 w-4" />
           <span>{showCreateForm ? "Cerrar formulario" : "Agregar materia"}</span>

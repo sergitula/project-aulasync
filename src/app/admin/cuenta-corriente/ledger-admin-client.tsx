@@ -210,7 +210,53 @@ export function LedgerAdminClient({
   }, [entries, selectedStudentId]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* Encabezado con acciones primarias alineadas a la derecha */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Cuenta corriente
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Controlá tus ganancias por período, seguí los cargos por clases
+            dictadas, cargá pagos flexibles y consultá los saldos actualizados.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              setOpenLedgerPanel((v) => (v === "payment" ? "none" : "payment"))
+            }
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59] sm:flex-none"
+          >
+            <LuPlus className="h-4 w-4" />
+            <span>
+              {openLedgerPanel === "payment" ? "Cerrar pago" : "Registrar pago"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setOpenLedgerPanel((v) => (v === "charge" ? "none" : "charge"))
+            }
+            className={
+              openLedgerPanel === "charge"
+                ? "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-900 transition-colors sm:flex-none dark:border-amber-400/40 dark:text-amber-200"
+                : "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50/60 hover:text-amber-900 sm:flex-none dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-200"
+            }
+          >
+            <LuPlus className="h-4 w-4" />
+            <span>
+              {openLedgerPanel === "charge" ? "Cerrar cargo" : "Registrar cargo"}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Formulario de pago flexible / adelantado (colapsable) */}
       {/* Panel de Ganancias con corte seguro */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -295,35 +341,6 @@ export function LedgerAdminClient({
           </div>
         </div>
       </section>
-
-      {/* Botones desplegables para Pagos y Cargos */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() =>
-            setOpenLedgerPanel((v) => (v === "payment" ? "none" : "payment"))
-          }
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59]"
-        >
-          <LuPlus className="h-4 w-4" />
-          <span>{openLedgerPanel === "payment" ? "Cerrar pago" : "Registrar pago"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            setOpenLedgerPanel((v) => (v === "charge" ? "none" : "charge"))
-          }
-          className={
-            openLedgerPanel === "charge"
-              ? "inline-flex items-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-900 transition-colors dark:border-amber-400/40 dark:text-amber-200"
-              : "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50/60 hover:text-amber-900 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-200"
-          }
-        >
-          <LuPlus className="h-4 w-4" />
-          <span>{openLedgerPanel === "charge" ? "Cerrar cargo" : "Registrar cargo"}</span>
-        </button>
-      </div>
 
       {/* Formulario de pago flexible / adelantado (colapsable) */}
       {openLedgerPanel === "payment" ? (
