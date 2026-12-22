@@ -174,18 +174,41 @@ async function PublicPricingContent() {
                 badge: "bg-slate-100 text-slate-700",
               };
               return (
-                <article className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs md:grid-cols-12 md:items-center sm:p-7">
-                  <div className="space-y-3 md:col-span-5 md:border-r md:border-slate-100 md:pr-6">
-                    <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${info.badge}`}
-                    >
-                      {info.label}
-                    </span>
+                <article className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs md:grid-cols-12 md:items-stretch sm:p-7">
+                  <div className="flex flex-col justify-center space-y-3 md:col-span-7">
+                    <div>
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${info.badge}`}
+                      >
+                        {info.label}
+                      </span>
+                    </div>
                     <h3 className="text-xl font-semibold text-slate-900">
                       {item.title}
                     </h3>
-                    <div className="flex items-baseline gap-1.5">
-                      <p className="font-mono text-3xl font-bold text-[#1E3A8A] tabular-nums">
+                    {item.description ? (
+                      <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                        {item.description}
+                      </p>
+                    ) : null}
+                    {item.conditions ? (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
+                        <p className="font-semibold text-slate-700">
+                          Condiciones
+                        </p>
+                        <p className="mt-1 whitespace-pre-line">
+                          {item.conditions}
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-6 text-center md:col-span-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Valor vigente
+                    </p>
+                    <div className="mt-2 flex items-baseline justify-center gap-1.5">
+                      <p className="font-mono text-3xl font-bold text-[#1E3A8A] tabular-nums sm:text-4xl">
                         {formatCurrency(Number(item.price_amount), currency)}
                       </p>
                       {item.item_type === "single_class" ? (
@@ -194,34 +217,15 @@ async function PublicPricingContent() {
                         </span>
                       ) : null}
                     </div>
-                  </div>
-
-                  <div className="flex flex-col justify-between gap-4 md:col-span-7">
-                    <div className="space-y-3">
-                      {item.description ? (
-                        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
-                          {item.description}
-                        </p>
-                      ) : null}
-                      {item.conditions ? (
-                        <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
-                          <p className="font-semibold text-slate-700">
-                            Condiciones
-                          </p>
-                          <p className="mt-1 whitespace-pre-line">
-                            {item.conditions}
-                          </p>
-                        </div>
-                      ) : null}
-                    </div>
-                    <div>
-                      <Link
-                        href="/horarios"
-                        className="inline-flex items-center justify-center rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554]"
-                      >
-                        Reservar turno
-                      </Link>
-                    </div>
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      Sin cargo al reservar
+                    </p>
+                    <Link
+                      href="/horarios"
+                      className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-[#1E3A8A] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#172554]"
+                    >
+                      Reservar turno
+                    </Link>
                   </div>
                 </article>
               );
