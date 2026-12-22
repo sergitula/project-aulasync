@@ -38,13 +38,24 @@ async function AdminConfigContent() {
   await connection();
   const { supabase } = await requireAdmin();
 
-  const [settingsRes, logsRes] = await Promise.all([
+  const [settingsRes, logsRes, allowlistRes, studentsRes] = await Promise.all([
     supabase.from("app_settings").select("*").eq("id", 1).single(),
     supabase
       .from("notification_logs")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(100),
+    supabase
+      .from("site_maintenance_allowlist")
+      .select("email, created_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("profiles")
+      .select("id, first_name, last_name, email")
+      .eq("role", "student")
+      .eq("is_active", true)
+      .not("email", "is", null)
+      .order("last_name", { ascending: true, nullsFirst: false }),
   ]);
 
   const effectiveSettings = settingsRes.data ?? {
@@ -65,8 +76,25 @@ async function AdminConfigContent() {
     teacher_whatsapp: null,
     timezone: "America/Argentina/Buenos_Aires",
     currency: "ARS",
+    student_booking_enabled: true,
+    recess_enabled: false,
+    recess_return_date: null,
+    recess_message: null,
+    maintenance_enabled: false,
+    maintenance_message: null,
     updated_at: new Date().toISOString(),
   };
+
+  const maintenanceAllowedEmails = (allowlistRes.data ?? []).map(
+    (row) => row.email
+  );
+  const studentEmailCandidates = (studentsRes.data ?? [])
+    .filter((s): s is typeof s & { email: string } => Boolean(s.email))
+    .map((s) => ({
+      id: s.id,
+      name: `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim() || s.email,
+      email: s.email.toLowerCase(),
+    }));
 
   const emailProvider = getActiveEmailProviderName();
   const { cronHealth, lastCronRelative } = computeCronHealth(
@@ -98,6 +126,8 @@ async function AdminConfigContent() {
           hasEmailProvider={Boolean(emailProvider)}
           cronHealth={cronHealth}
           lastCronRelative={lastCronRelative}
+          maintenanceAllowedEmails={maintenanceAllowedEmails}
+          studentEmailCandidates={studentEmailCandidates}
         />
       </main>
     </>

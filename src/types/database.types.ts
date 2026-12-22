@@ -23,9 +23,15 @@ export type Database = {
           earnings_reset_at: string | null
           id: number
           last_cron_run_at: string | null
+          maintenance_enabled: boolean
+          maintenance_message: string | null
           notify_student_on_admin_add: boolean
           notify_student_on_admin_remove: boolean
+          recess_enabled: boolean
+          recess_message: string | null
+          recess_return_date: string | null
           reminder_dispatch_mode: string
+          student_booking_enabled: boolean
           teacher_display_name: string
           teacher_notification_email: string | null
           teacher_notify_on_booking_changes: boolean
@@ -44,9 +50,15 @@ export type Database = {
           earnings_reset_at?: string | null
           id?: number
           last_cron_run_at?: string | null
+          maintenance_enabled?: boolean
+          maintenance_message?: string | null
           notify_student_on_admin_add?: boolean
           notify_student_on_admin_remove?: boolean
+          recess_enabled?: boolean
+          recess_message?: string | null
+          recess_return_date?: string | null
           reminder_dispatch_mode?: string
+          student_booking_enabled?: boolean
           teacher_display_name?: string
           teacher_notification_email?: string | null
           teacher_notify_on_booking_changes?: boolean
@@ -64,9 +76,15 @@ export type Database = {
           earnings_reset_at?: string | null
           id?: number
           last_cron_run_at?: string | null
+          maintenance_enabled?: boolean
+          maintenance_message?: string | null
           notify_student_on_admin_add?: boolean
           notify_student_on_admin_remove?: boolean
+          recess_enabled?: boolean
+          recess_message?: string | null
+          recess_return_date?: string | null
           reminder_dispatch_mode?: string
+          student_booking_enabled?: boolean
           teacher_display_name?: string
           teacher_notification_email?: string | null
           teacher_notify_on_booking_changes?: boolean
@@ -114,6 +132,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"]
           student_id: string
           subject_id: string
+          teacher_reminder_sent_at?: string | null
           topic?: string | null
           updated_at?: string
         }
@@ -496,6 +515,22 @@ export type Database = {
         }
         Relationships: []
       }
+      site_maintenance_allowlist: {
+        Row: {
+          created_at: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
       subjects: {
         Row: {
           created_at: string
@@ -639,6 +674,10 @@ export type Database = {
           p_topic?: string
         }
         Returns: string
+      }
+      can_access_during_maintenance: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       cancel_own_booking: { Args: { p_booking_id: string }; Returns: boolean }
       cancel_own_booking_session: {

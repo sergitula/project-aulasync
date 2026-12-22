@@ -42,6 +42,12 @@ async function AdminScheduleContent() {
     teacher_whatsapp: null,
     timezone: "America/Argentina/Buenos_Aires",
     currency: "ARS",
+    student_booking_enabled: true,
+    recess_enabled: false,
+    recess_return_date: null,
+    recess_message: null,
+    maintenance_enabled: false,
+    maintenance_message: null,
     updated_at: new Date().toISOString(),
   };
 

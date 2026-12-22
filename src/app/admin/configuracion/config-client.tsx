@@ -7,8 +7,11 @@ import {
   LuHistory,
   LuInfo,
   LuMail,
+  LuPlus,
   LuSettings,
+  LuShieldAlert,
   LuTrash2,
+  LuX,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
@@ -31,7 +34,10 @@ import {
   type ScheduleActionState,
 } from "@/app/admin/horarios/actions";
 import {
+  addMaintenanceAllowedEmailAction,
+  removeMaintenanceAllowedEmailAction,
   triggerTeacherRemindersNowAction,
+  updateSiteOperationalSettingsAction,
   updateStudentNotificationSettingsAction,
   updateTeacherNotificationSettingsAction,
   type ConfigActionState,
@@ -115,12 +121,16 @@ export function ConfigAdminClient({
   hasEmailProvider,
   cronHealth,
   lastCronRelative,
+  maintenanceAllowedEmails,
+  studentEmailCandidates,
 }: {
   settings: SettingsRow;
   notificationLogs: NotificationLogRow[];
   hasEmailProvider: boolean;
   cronHealth: "active" | "delayed" | "never";
   lastCronRelative: string | null;
+  maintenanceAllowedEmails: string[];
+  studentEmailCandidates: Array<{ id: string; name: string; email: string }>;
 }) {
   const [cronTooltipOpen, setCronTooltipOpen] = useState(false);
   const [tab, setTab] = useState<
@@ -277,6 +287,68 @@ export function ConfigAdminClient({
       currency: settings.currency || "ARS",
     },
   });
+
+  // Estado operativo de la plataforma (reservas online, receso, mantenimiento)
+  const [, operationalAction, isSavingOperational] = useActionState<
+    ConfigActionState,
+    FormData
+  >(
+    withActionToast(updateSiteOperationalSettingsAction, {
+      successTitle: "Estado del sitio actualizado",
+      errorTitle: "No se pudo guardar",
+    }),
+    {}
+  );
+  const [, addAllowEmailAction, isAddingAllowEmail] = useActionState<
+    ConfigActionState,
+    FormData
+  >(
+    withActionToast(addMaintenanceAllowedEmailAction, {
+      successTitle: "Correo autorizado",
+      errorTitle: "No se pudo agregar",
+    }),
+    {}
+  );
+  const [studentBookingEnabled, setStudentBookingEnabled] = useState<boolean>(
+    settings.student_booking_enabled ?? true
+  );
+  const [recessEnabled, setRecessEnabled] = useState<boolean>(
+    settings.recess_enabled ?? false
+  );
+  const [recessReturnDate, setRecessReturnDate] = useState<string>(
+    settings.recess_return_date ?? ""
+  );
+  const [recessMessage, setRecessMessage] = useState<string>(
+    settings.recess_message ?? ""
+  );
+  const [maintenanceEnabled, setMaintenanceEnabled] = useState<boolean>(
+    settings.maintenance_enabled ?? false
+  );
+  const [maintenanceMessage, setMaintenanceMessage] = useState<string>(
+    settings.maintenance_message ?? ""
+  );
+  const [confirmEnableMaintenance, setConfirmEnableMaintenance] =
+    useState(false);
+  const [newTesterEmail, setNewTesterEmail] = useState("");
+  const [selectedStudentEmail, setSelectedStudentEmail] = useState("");
+
+  function buildOperationalFormData(): FormData {
+    const fd = new FormData();
+    if (studentBookingEnabled) fd.set("student_booking_enabled", "on");
+    if (recessEnabled) fd.set("recess_enabled", "on");
+    fd.set("recess_return_date", recessReturnDate);
+    fd.set("recess_message", recessMessage);
+    if (maintenanceEnabled) fd.set("maintenance_enabled", "on");
+    fd.set("maintenance_message", maintenanceMessage);
+    return fd;
+  }
+
+  const availableStudentCandidates = useMemo(() => {
+    const allowedSet = new Set(
+      maintenanceAllowedEmails.map((e) => e.toLowerCase())
+    );
+    return studentEmailCandidates.filter((c) => !allowedSet.has(c.email));
+  }, [maintenanceAllowedEmails, studentEmailCandidates]);
 
   const tabBtn = (
     id: "students" | "teacher" | "general" | "history",
@@ -960,140 +1032,425 @@ export function ConfigAdminClient({
 
       {/* TAB 3: CONFIGURACIÓN GLOBAL */}
       {tab === "general" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Configuración global de cupos y preferencias
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Define la modalidad por defecto para todas las franjas que no tengan
-            una configuración individual.
-          </p>
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <h2 className="text-base font-semibold text-slate-900">
+              Configuración global de cupos y preferencias
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Define la modalidad por defecto para todas las franjas que no
+              tengan una configuración individual.
+            </p>
 
-          <form
-            noValidate
-            onSubmit={globalForm.handleSubmit((vals) => {
-              const fd = new FormData();
-              fd.set("default_capacity_mode", vals.default_capacity_mode);
-              const rawCap = Number(vals.default_mixed_capacity);
-              const safeCap =
-                vals.default_capacity_mode === "strict"
-                  ? Number.isInteger(rawCap) && rawCap >= 1 && rawCap <= 20
-                    ? rawCap
-                    : 1
-                  : rawCap;
-              fd.set("default_mixed_capacity", String(safeCap));
-              fd.set("currency", vals.currency);
-              fd.set("timezone", settings.timezone);
-              startTransition(() => settingsAction(fd));
-            })}
-            className="mt-5 space-y-5"
-          >
-            <div
-              className={`grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 ${
-                globalMode === "mixed"
-                  ? "sm:grid-cols-2 lg:grid-cols-3"
-                  : "sm:grid-cols-2"
-              }`}
+            <form
+              noValidate
+              onSubmit={globalForm.handleSubmit((vals) => {
+                const fd = new FormData();
+                fd.set("default_capacity_mode", vals.default_capacity_mode);
+                const rawCap = Number(vals.default_mixed_capacity);
+                const safeCap =
+                  vals.default_capacity_mode === "strict"
+                    ? Number.isInteger(rawCap) && rawCap >= 1 && rawCap <= 20
+                      ? rawCap
+                      : 1
+                    : rawCap;
+                fd.set("default_mixed_capacity", String(safeCap));
+                fd.set("currency", vals.currency);
+                fd.set("timezone", settings.timezone);
+                startTransition(() => settingsAction(fd));
+              })}
+              className="mt-5 space-y-5"
             >
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Modalidad global
-                </label>
-                <select
-                  {...globalForm.register("default_capacity_mode", {
-                    onChange: (e) => {
-                      const nextMode =
-                        e.target.value === "mixed" ? "mixed" : "strict";
-                      setGlobalMode(nextMode);
-                      if (nextMode === "strict") {
-                        globalForm.clearErrors("default_mixed_capacity");
-                      } else {
-                        const cur = Number(
-                          globalForm.getValues("default_mixed_capacity")
-                        );
-                        if (!Number.isFinite(cur) || cur < 2) {
-                          globalForm.setValue("default_mixed_capacity", "2", {
-                            shouldValidate: true,
-                          });
-                        }
-                      }
-                    },
-                  })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                >
-                  <option value="strict">Estricta</option>
-                  <option value="mixed">Mixta</option>
-                </select>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {globalMode === "strict"
-                    ? "Cupo fijo de 1 alumno por turno o mismo grupo y tema."
-                    : "Permite varios alumnos simultáneos de distintas materias."}
-                </p>
-              </div>
-
-              {globalMode === "mixed" ? (
+              <div
+                className={`grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 ${
+                  globalMode === "mixed"
+                    ? "sm:grid-cols-2 lg:grid-cols-3"
+                    : "sm:grid-cols-2"
+                }`}
+              >
                 <div>
                   <label className="block text-xs font-medium text-slate-700">
-                    Cupo máximo por turno
+                    Modalidad global
                   </label>
-                  <input
-                    key="mixed-cap"
-                    type="number"
-                    {...globalForm.register("default_mixed_capacity", {
-                      validate: (v) =>
-                        validateIntegerRange(v, 2, 20, "El cupo máximo"),
+                  <select
+                    {...globalForm.register("default_capacity_mode", {
+                      onChange: (e) => {
+                        const nextMode =
+                          e.target.value === "mixed" ? "mixed" : "strict";
+                        setGlobalMode(nextMode);
+                        if (nextMode === "strict") {
+                          globalForm.clearErrors("default_mixed_capacity");
+                        } else {
+                          const cur = Number(
+                            globalForm.getValues("default_mixed_capacity")
+                          );
+                          if (!Number.isFinite(cur) || cur < 2) {
+                            globalForm.setValue("default_mixed_capacity", "2", {
+                              shouldValidate: true,
+                            });
+                          }
+                        }
+                      },
                     })}
-                    className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
-                      Boolean(
-                        globalForm.formState.errors.default_mixed_capacity
-                      )
-                    )}`}
-                  />
-                  <FieldError
-                    message={
-                      globalForm.formState.errors.default_mixed_capacity
-                        ?.message
-                    }
-                  />
-                  {!globalForm.formState.errors.default_mixed_capacity ? (
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Entre 2 y 20 alumnos simultáneos.
-                    </p>
-                  ) : null}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="strict">Estricta</option>
+                    <option value="mixed">Mixta</option>
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {globalMode === "strict"
+                      ? "Cupo fijo de 1 alumno por turno o mismo grupo y tema."
+                      : "Permite varios alumnos simultáneos de distintas materias."}
+                  </p>
                 </div>
-              ) : null}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Moneda de precios y saldos
-                </label>
-                <select
-                  {...globalForm.register("currency")}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                {globalMode === "mixed" ? (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Cupo máximo por turno
+                    </label>
+                    <input
+                      key="mixed-cap"
+                      type="number"
+                      {...globalForm.register("default_mixed_capacity", {
+                        validate: (v) =>
+                          validateIntegerRange(v, 2, 20, "El cupo máximo"),
+                      })}
+                      className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
+                        Boolean(
+                          globalForm.formState.errors.default_mixed_capacity
+                        )
+                      )}`}
+                    />
+                    <FieldError
+                      message={
+                        globalForm.formState.errors.default_mixed_capacity
+                          ?.message
+                      }
+                    />
+                    {!globalForm.formState.errors.default_mixed_capacity ? (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Entre 2 y 20 alumnos simultáneos.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Moneda de precios y saldos
+                  </label>
+                  <select
+                    {...globalForm.register("currency")}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="ARS">ARS — Peso argentino</option>
+                    <option value="USD">USD — Dólar estadounidense</option>
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Se aplica en tarifas, Cuenta corriente y reportes Excel.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">
+                  La antelación de avisos se configura en la pestaña Alumnos.
+                </p>
+                <button
+                  type="submit"
+                  disabled={isSavingSettings}
+                  className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
                 >
-                  <option value="ARS">ARS — Peso argentino</option>
-                  <option value="USD">USD — Dólar estadounidense</option>
-                </select>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Se aplica en tarifas, Cuenta corriente y reportes Excel.
+                  {isSavingSettings ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* Tarjeta 2: Disponibilidad y estado operativo del sitio */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Disponibilidad y estado del sitio
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Controlá si los alumnos pueden reservar online, informá
+                  períodos de receso o activá el modo mantenimiento para hacer
+                  pruebas.
                 </p>
               </div>
+
+              {settings.maintenance_enabled ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/35 dark:text-amber-300">
+                  <LuShieldAlert className="h-3.5 w-3.5" />
+                  <span>Mantenimiento activo</span>
+                </span>
+              ) : settings.recess_enabled ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/12 px-3 py-1 text-xs font-semibold text-sky-800 dark:text-sky-300">
+                  <span>Período de receso</span>
+                </span>
+              ) : !settings.student_booking_enabled ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  <span>Reservas solo manuales</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-[#6EE7B7]">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-[#6EE7B7]" />
+                  <span>Operando normalmente</span>
+                </span>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                La antelación de avisos se configura en la pestaña Alumnos.
-              </p>
-              <button
-                type="submit"
-                disabled={isSavingSettings}
-                className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
-              >
-                {isSavingSettings ? "Guardando..." : "Guardar cambios"}
-              </button>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (maintenanceEnabled && !settings.maintenance_enabled) {
+                  setConfirmEnableMaintenance(true);
+                  return;
+                }
+                startTransition(() =>
+                  operationalAction(buildOperationalFormData())
+                );
+              }}
+              className="mt-5 space-y-4"
+            >
+              {/* 1. Reservas online */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <ToggleChip
+                  variant="card"
+                  checked={studentBookingEnabled}
+                  onChange={(e) => setStudentBookingEnabled(e.target.checked)}
+                  labelClassName="text-sm"
+                >
+                  <strong className="block font-semibold">
+                    Permitir reservas online de alumnos
+                  </strong>
+                  <span className="text-xs text-slate-600">
+                    Si lo desactivás, la grilla de Horarios queda en modo solo
+                    consulta y avisa a los alumnos que las clases se coordinan
+                    directamente con vos.
+                  </span>
+                </ToggleChip>
+              </div>
+
+              {/* 2. Período de receso */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <ToggleChip
+                  variant="card"
+                  checked={recessEnabled}
+                  onChange={(e) => setRecessEnabled(e.target.checked)}
+                  labelClassName="text-sm"
+                >
+                  <strong className="block font-semibold">
+                    Activar período de receso / vacaciones
+                  </strong>
+                  <span className="text-xs text-slate-600">
+                    Muestra el aviso de receso en el inicio, en Horarios y en
+                    las vistas de alumno, y pausa automáticamente nuevas
+                    reservas online (mantiene acceso a Mi cuenta y Precios).
+                  </span>
+                </ToggleChip>
+
+                {recessEnabled ? (
+                  <div className="grid gap-3 pt-1 sm:grid-cols-12">
+                    <div className="sm:col-span-4">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Fecha estimada de regreso
+                      </label>
+                      <input
+                        type="date"
+                        value={recessReturnDate}
+                        onChange={(e) => setRecessReturnDate(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      />
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Opcional. Si la cargás, se muestra destacada al alumno.
+                      </p>
+                    </div>
+                    <div className="sm:col-span-8">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Mensaje breve para los alumnos
+                      </label>
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={recessMessage}
+                        onChange={(e) => setRecessMessage(e.target.value)}
+                        placeholder="Estamos en período de receso. Podés consultar tu cuenta corriente y precios; retomamos las clases normalmente al regresar."
+                        className="mt-1 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* 3. Modo mantenimiento */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <ToggleChip
+                  variant="card"
+                  checked={maintenanceEnabled}
+                  onChange={(e) => setMaintenanceEnabled(e.target.checked)}
+                  labelClassName="text-sm"
+                >
+                  <strong className="block font-semibold">
+                    Activar modo mantenimiento
+                  </strong>
+                  <span className="text-xs text-slate-600">
+                    Redirige a visitantes y alumnos comunes a la pantalla de
+                    mantenimiento. Los administradores y los correos de prueba
+                    autorizados abajo mantienen acceso completo (el cron sigue
+                    activo).
+                  </span>
+                </ToggleChip>
+
+                {maintenanceEnabled ? (
+                  <div className="pt-1">
+                    <label className="block text-xs font-medium text-slate-700">
+                      Mensaje visible en la pantalla de mantenimiento
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      value={maintenanceMessage}
+                      onChange={(e) => setMaintenanceMessage(e.target.value)}
+                      placeholder="Estamos realizando mejoras y pruebas en AulaSync. Volvemos en breve."
+                      className="mt-1 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSavingOperational}
+                  className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#172554] disabled:opacity-60"
+                >
+                  {isSavingOperational ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </div>
+            </form>
+
+            {/* Gestor dinámico de correos de prueba autorizados durante mantenimiento */}
+            <div className="mt-6 space-y-3 border-t border-slate-200 pt-5">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <span>Cuentas de prueba autorizadas en mantenimiento</span>
+                  <CountBadge count={maintenanceAllowedEmails.length} />
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Estos correos pueden ingresar con Google aunque el modo
+                  mantenimiento esté encendido y navegan con su rol real de
+                  alumno (nunca reciben permisos de administrador). Los
+                  administradores siempre tienen acceso automático.
+                </p>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <form
+                  action={(fd) => {
+                    startTransition(() => {
+                      addAllowEmailAction(fd);
+                      setNewTesterEmail("");
+                    });
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    value={newTesterEmail}
+                    onChange={(e) => setNewTesterEmail(e.target.value)}
+                    placeholder="correo-de-prueba@gmail.com"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isAddingAllowEmail || !newTesterEmail.trim()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <LuPlus className="h-3.5 w-3.5" />
+                    <span>Agregar</span>
+                  </button>
+                </form>
+
+                {availableStudentCandidates.length > 0 ? (
+                  <form
+                    action={(fd) => {
+                      startTransition(() => {
+                        addAllowEmailAction(fd);
+                        setSelectedStudentEmail("");
+                      });
+                    }}
+                    className="flex gap-2"
+                  >
+                    <select
+                      name="email"
+                      value={selectedStudentEmail}
+                      onChange={(e) => setSelectedStudentEmail(e.target.value)}
+                      className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                    >
+                      <option value="">
+                        Elegir alumno registrado para pruebas...
+                      </option>
+                      {availableStudentCandidates.map((st) => (
+                        <option key={st.id} value={st.email}>
+                          {st.name} ({st.email})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={isAddingAllowEmail || !selectedStudentEmail}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      <LuPlus className="h-3.5 w-3.5" />
+                      <span>Autorizar</span>
+                    </button>
+                  </form>
+                ) : null}
+              </div>
+
+              {maintenanceAllowedEmails.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  No hay correos de prueba agregados todavía. Solo los
+                  administradores podrán acceder si activás el mantenimiento.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {maintenanceAllowedEmails.map((allowedEmail) => (
+                    <form
+                      key={allowedEmail}
+                      action={async (fd) => {
+                        await removeMaintenanceAllowedEmailAction(fd);
+                        toast.success("Acceso de prueba quitado", {
+                          description: allowedEmail,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-1.5 pl-3 text-xs text-slate-700"
+                    >
+                      <input type="hidden" name="email" value={allowedEmail} />
+                      <span className="font-mono text-[11px]">
+                        {allowedEmail}
+                      </span>
+                      <button
+                        type="submit"
+                        title={`Quitar acceso a ${allowedEmail}`}
+                        aria-label={`Quitar acceso a ${allowedEmail}`}
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                      >
+                        <LuX className="h-3 w-3" />
+                      </button>
+                    </form>
+                  ))}
+                </div>
+              )}
             </div>
-          </form>
-        </section>
+          </section>
+        </div>
       ) : null}
 
       {/* TAB 4: HISTORIAL UNIFICADO DE NOTIFICACIONES */}
@@ -1244,6 +1601,20 @@ export function ConfigAdminClient({
           )}
         </section>
       ) : null}
+
+      <ConfirmModal
+        open={confirmEnableMaintenance}
+        title="¿Activar el modo mantenimiento ahora?"
+        description="Los visitantes y alumnos que no estén en tu lista de cuentas de prueba serán redirigidos a la pantalla de mantenimiento. Los administradores y los correos autorizados seguirán ingresando normalmente."
+        confirmLabel="Sí, activar mantenimiento"
+        variant="warning"
+        isPending={isSavingOperational}
+        onCancel={() => setConfirmEnableMaintenance(false)}
+        formAction={() => {
+          setConfirmEnableMaintenance(false);
+          startTransition(() => operationalAction(buildOperationalFormData()));
+        }}
+      />
 
       <ConfirmModal
         open={confirmClearLogs}

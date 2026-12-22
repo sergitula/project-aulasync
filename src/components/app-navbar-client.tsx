@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,7 +20,9 @@ import {
   LuLogOut,
   LuMenu,
   LuMoon,
+  LuCalendarOff,
   LuSettings,
+  LuShieldAlert,
   LuSun,
   LuTag,
   LuUser,
@@ -22,6 +30,7 @@ import {
   LuWallet,
   LuX,
 } from "react-icons/lu";
+import { formatIsoDateShort } from "@/lib/format-utils";
 import { signOut, toggleAdminViewModeAction } from "@/app/auth/actions";
 
 const THEME_KEY = "aulasync.theme";
@@ -59,6 +68,9 @@ export interface AppNavbarClientProps {
   avatarUrl: string | null;
   canSwitchView?: boolean;
   viewingAsStudent?: boolean;
+  maintenanceEnabled?: boolean;
+  recessEnabled?: boolean;
+  recessReturnDate?: string | null;
 }
 
 const ADMIN_ITEMS = [
@@ -90,7 +102,11 @@ export function AppNavbarClient({
   avatarUrl,
   canSwitchView = false,
   viewingAsStudent = false,
+  maintenanceEnabled = false,
+  recessEnabled = false,
+  recessReturnDate = null,
 }: AppNavbarClientProps) {
+  const [isSwitchingView, startSwitchView] = useTransition();
   const theme = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -297,24 +313,33 @@ export function AppNavbarClient({
 
                   <div className="mt-1.5 space-y-1">
                     {canSwitchView && profileCompleted ? (
-                      <form action={toggleAdminViewModeAction}>
-                        <input
-                          type="hidden"
-                          name="mode"
-                          value={viewingAsStudent ? "admin" : "student"}
-                        />
-                        <button
-                          type="submit"
-                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-[#6EE7B7] dark:hover:bg-emerald-500/10"
-                        >
-                          <LuArrowLeftRight className="h-4 w-4" />
-                          <span>
-                            {viewingAsStudent
+                      <button
+                        type="button"
+                        disabled={isSwitchingView}
+                        onClick={() => {
+                          const targetMode = viewingAsStudent
+                            ? "admin"
+                            : "student";
+                          setProfileMenuOpen(false);
+                          startSwitchView(async () => {
+                            const res =
+                              await toggleAdminViewModeAction(targetMode);
+                            if (res.ok) {
+                              window.location.assign(res.destination);
+                            }
+                          });
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-[#6EE7B7] dark:hover:bg-emerald-500/10"
+                      >
+                        <LuArrowLeftRight className="h-4 w-4 shrink-0" />
+                        <span>
+                          {isSwitchingView
+                            ? "Cambiando vista..."
+                            : viewingAsStudent
                               ? "Volver a vista Docente"
                               : "Cambiar a vista Alumno"}
-                          </span>
-                        </button>
-                      </form>
+                        </span>
+                      </button>
                     ) : null}
 
                     <Link
@@ -386,6 +411,42 @@ export function AppNavbarClient({
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {/* Cinta de aviso de Modo Mantenimiento (visible solo para admins y cuentas de prueba) */}
+      {maintenanceEnabled ? (
+        <div className="border-t border-amber-300/60 bg-amber-50 px-3 py-1.5 text-center text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5">
+              <LuShieldAlert className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Modo mantenimiento activo — solo visible para administradores y
+                cuentas de prueba.
+              </span>
+            </span>
+            {canSwitchView ? (
+              <Link
+                href="/admin/configuracion"
+                prefetch={false}
+                className="font-semibold underline hover:opacity-80"
+              >
+                Gestionar →
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : recessEnabled && !isAdminRoute && currentPath !== "/" && currentPath !== "/horarios" ? (
+        <div className="border-t border-amber-300/50 bg-amber-50/70 px-3 py-1.5 text-center text-xs font-medium text-amber-900 dark:border-amber-500/25 dark:bg-amber-950/30 dark:text-amber-200">
+          <span className="inline-flex items-center gap-1.5">
+            <LuCalendarOff className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              Período de receso activo
+              {recessReturnDate
+                ? ` · Regreso estimado: ${formatIsoDateShort(recessReturnDate)}`
+                : " · Reservas online pausadas temporalmente"}
+            </span>
+          </span>
         </div>
       ) : null}
 

@@ -15,6 +15,26 @@ export async function bookSlotAction(
 ): Promise<BookSlotActionState> {
   const { supabase, profile } = await requireCompletedProfile();
 
+  // Verificar estado operativo global antes de aceptar nuevas reservas online
+  const { data: siteFlags } = await supabase
+    .from("app_settings")
+    .select("student_booking_enabled, recess_enabled")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (siteFlags?.recess_enabled) {
+    return {
+      error:
+        "Estamos en período de receso. Las reservas online se habilitarán nuevamente al regresar.",
+    };
+  }
+  if (siteFlags && siteFlags.student_booking_enabled === false) {
+    return {
+      error:
+        "Las reservas online están pausadas temporalmente. Coordiná tu horario directamente con el docente.",
+    };
+  }
+
   const slotIdsRaw = String(formData.get("slot_ids") ?? "");
   const slotIds = slotIdsRaw
     .split(",")

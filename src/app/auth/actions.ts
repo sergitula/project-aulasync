@@ -16,13 +16,14 @@ export async function signOut() {
   redirect("/");
 }
 
-export async function toggleAdminViewModeAction(formData: FormData) {
+export async function toggleAdminViewModeAction(
+  targetMode: "student" | "admin"
+): Promise<{ ok: boolean; destination: string }> {
   const { profile } = await getCurrentSessionProfile();
   if (!profile || profile.role !== "admin") {
-    return;
+    return { ok: false, destination: "/" };
   }
 
-  const targetMode = String(formData.get("mode") ?? "admin");
   const cookieStore = await cookies();
 
   if (targetMode === "student") {
@@ -33,10 +34,10 @@ export async function toggleAdminViewModeAction(formData: FormData) {
       maxAge: 60 * 60 * 24 * 7,
     });
     revalidatePath("/", "layout");
-    redirect("/horarios");
+    return { ok: true, destination: "/horarios" };
   }
 
   cookieStore.delete(ADMIN_VIEW_MODE_COOKIE);
   revalidatePath("/", "layout");
-  redirect("/admin");
+  return { ok: true, destination: "/admin" };
 }
