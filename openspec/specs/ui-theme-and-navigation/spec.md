@@ -180,3 +180,11 @@ La interfaz de AulaSync SHALL unificar formatos 24 h, moneda sin espacio extra t
 #### Scenario: Cabecera sin contradicciones y configuración global limpia
 - **WHEN** el docente abre `/admin/configuracion` con recordatorios a alumnos en Modo Manual
 - **THEN** el indicador del servicio automático se muestra a nivel general aclarando en su tooltip qué canal está automático y cuál en manual, `Antelación` se edita únicamente en *Notificaciones a alumnos*, y en *Configuración global* el campo de cupo máximo aparece únicamente al elegir modalidad `Mixta` junto a `Moneda` como selector válido.
+
+### Requirement: Claridad operativa en `/horarios`, `/precios`, `Agenda` y `Alumnos` (Fase 2)
+Las vistas principales de reserva y gestión operativa SHALL reducir el ruido visual y el scroll innecesario, usar filtros con `Todos` en primera posición y badges numéricos discretos, estructurar `Acciones por rango` en 2 pasos (selección de rango y acción con pestañas) y aplicar colores semánticos consistentes (ámbar para acciones reversibles, rojo para destructivas).
+
+#### Scenario: Gestión operativa por rango y padrón de alumnos
+- **WHEN** el docente abre `Acciones por rango` en Agenda o gestiona alumnos en `/admin/alumnos`
+- **THEN** selecciona fechas y horas con atajos agrupados (Paso 1) y elige entre `Bloquear` (ámbar), `Cambiar cupo` (primario) o `Eliminar vacíos` (rojo) en Paso 2
+- **AND** en Alumnos ve `Todos` primero con badges numéricos, teléfono formateado con enlace directo a WhatsApp y formulario de Alta manual con campos obligatorios marcados con `*` y botón `Cancelar`.

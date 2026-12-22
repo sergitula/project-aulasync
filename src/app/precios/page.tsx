@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { LuMessageCircle, LuPhone, LuUser } from "react-icons/lu";
 import { getCurrentSessionProfile } from "@/lib/auth/session";
 import { formatCurrency } from "@/lib/format-currency";
+import { buildWhatsAppHref, formatArPhone } from "@/lib/format-utils";
 import { AppNavbar } from "@/components/app-navbar";
 import { PageLoadingState } from "@/components/page-loading-state";
 
@@ -49,12 +50,11 @@ async function PublicPricingContent() {
   const teacherName =
     settingsRes.data?.teacher_display_name?.trim() || "Franco Tula";
   const teacherWhatsapp = settingsRes.data?.teacher_whatsapp?.trim() || "";
-  const whatsappDigits = teacherWhatsapp.replace(/\D/g, "");
-  const whatsappHref = whatsappDigits
-    ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-        `Hola ${teacherName}, te consulto por clases particulares en AulaSync.`
-      )}`
-    : null;
+  const whatsappHref = buildWhatsAppHref(
+    teacherWhatsapp,
+    `Hola ${teacherName}, te consulto por clases particulares en AulaSync.`
+  );
+  const formattedTeacherPhone = formatArPhone(teacherWhatsapp);
   const items = itemsRes.data ?? [];
   const subjects = subjectsRes.data ?? [];
   const role = !user ? "guest" : profile?.role === "admin" ? "admin" : "student";
@@ -97,12 +97,13 @@ async function PublicPricingContent() {
                 Podés elegir una materia o combinar más de una dentro de la misma
                 sesión de estudio.
               </p>
-              <div className="mt-4 flex flex-wrap gap-2.5">
+              <div className="mt-4 flex flex-wrap gap-2">
                 {subjects.map((sub) => (
                   <span
                     key={sub.id}
-                    className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-2 text-sm font-medium text-[#1E3A8A]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-medium text-slate-700"
                   >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-[#6EE7B7]" />
                     {sub.name}
                   </span>
                 ))}
@@ -127,10 +128,10 @@ async function PublicPricingContent() {
                   <p className="truncate text-sm font-semibold text-slate-900">
                     {teacherName}
                   </p>
-                  {teacherWhatsapp ? (
-                    <p className="mt-0.5 flex items-center gap-1 font-mono text-xs text-slate-600">
+                  {formattedTeacherPhone ? (
+                    <p className="mt-0.5 flex items-center gap-1 font-mono text-xs text-slate-600 tabular-nums">
                       <LuPhone className="h-3 w-3 shrink-0" />
-                      <span>{teacherWhatsapp}</span>
+                      <span>{formattedTeacherPhone}</span>
                     </p>
                   ) : (
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -165,6 +166,66 @@ async function PublicPricingContent() {
             <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-600">
               El docente aún no publicó tarifas en la cartelera.
             </div>
+          ) : items.length === 1 ? (
+            (() => {
+              const item = items[0];
+              const info = TYPE_LABELS[item.item_type] ?? {
+                label: item.item_type,
+                badge: "bg-slate-100 text-slate-700",
+              };
+              return (
+                <article className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs md:grid-cols-12 md:items-center sm:p-7">
+                  <div className="space-y-3 md:col-span-5 md:border-r md:border-slate-100 md:pr-6">
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${info.badge}`}
+                    >
+                      {info.label}
+                    </span>
+                    <h3 className="text-xl font-semibold text-slate-900">
+                      {item.title}
+                    </h3>
+                    <div className="flex items-baseline gap-1.5">
+                      <p className="font-mono text-3xl font-bold text-[#1E3A8A] tabular-nums">
+                        {formatCurrency(Number(item.price_amount), currency)}
+                      </p>
+                      {item.item_type === "single_class" ? (
+                        <span className="text-xs font-medium text-slate-500">
+                          / hora
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-between gap-4 md:col-span-7">
+                    <div className="space-y-3">
+                      {item.description ? (
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                          {item.description}
+                        </p>
+                      ) : null}
+                      {item.conditions ? (
+                        <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
+                          <p className="font-semibold text-slate-700">
+                            Condiciones
+                          </p>
+                          <p className="mt-1 whitespace-pre-line">
+                            {item.conditions}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
+                    <div>
+                      <Link
+                        href="/horarios"
+                        className="inline-flex items-center justify-center rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554]"
+                      >
+                        Reservar turno
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })()
           ) : (
             <div className="flex flex-wrap justify-center gap-5">
               {items.map((item) => {
@@ -186,9 +247,16 @@ async function PublicPricingContent() {
                       <h3 className="text-lg font-semibold text-slate-900">
                         {item.title}
                       </h3>
-                      <p className="font-mono text-2xl font-semibold text-[#1E3A8A]">
-                        {formatCurrency(Number(item.price_amount), currency)}
-                      </p>
+                      <div className="flex items-baseline gap-1.5">
+                        <p className="font-mono text-2xl font-semibold text-[#1E3A8A] tabular-nums">
+                          {formatCurrency(Number(item.price_amount), currency)}
+                        </p>
+                        {item.item_type === "single_class" ? (
+                          <span className="text-xs font-medium text-slate-500">
+                            / hora
+                          </span>
+                        ) : null}
+                      </div>
                       {item.description ? (
                         <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
                           {item.description}

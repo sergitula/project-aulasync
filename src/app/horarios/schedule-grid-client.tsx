@@ -485,6 +485,8 @@ export function ScheduleGridClient({
     "all"
   );
   const [weekPage, setWeekPage] = useState<number>(0);
+  const [selectedListDay, setSelectedListDay] = useState<string>("all");
+  const [showConfirmDetails, setShowConfirmDetails] = useState(false);
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
   const bookingPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -708,17 +710,32 @@ export function ScheduleGridClient({
         </div>
       ) : null}
 
-      {/* Aviso claro de confirmación obligatoria */}
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
-        <LuInfo className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          <strong>Confirmación obligatoria de reservas:</strong> todas las
-          clases reservadas deben confirmarse antes del horario acordado.
-          Recibirás un aviso automático por{" "}
-          <strong>correo electrónico</strong> (con botones para confirmar o
-          liberar tu lugar) y también podés confirmar directamente por{" "}
-          <strong>WhatsApp</strong> con el docente.
-        </p>
+      {/* Aviso compacto de confirmación obligatoria */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2">
+            <LuInfo className="h-4 w-4 shrink-0" />
+            <span>
+              <strong>Confirmación obligatoria:</strong> todas las clases deben
+              confirmarse antes de comenzar.
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowConfirmDetails((v) => !v)}
+            className="shrink-0 font-semibold underline hover:opacity-80"
+          >
+            {showConfirmDetails ? "Ocultar detalles" : "Ver detalles"}
+          </button>
+        </div>
+        {showConfirmDetails ? (
+          <p className="mt-2 border-t border-amber-200/70 pt-2 leading-relaxed">
+            Recibirás un aviso automático por{" "}
+            <strong>correo electrónico</strong> con botones para confirmar o
+            liberar tu lugar al instante, y también podés confirmar directamente
+            por <strong>WhatsApp</strong> con el docente.
+          </p>
+        ) : null}
       </div>
 
       {isAuthenticated && myBookings.length > 0 ? (
@@ -1056,15 +1073,53 @@ export function ScheduleGridClient({
           </div>
         </div>
       ) : (
-        /* VISTA LISTA */
-        <div className="space-y-8">
-          {Object.entries(grouped).map(([dateIso, daySlots]) => (
+        /* VISTA LISTA COMPACTA */
+        <div className="space-y-6">
+          {allDates.length > 1 ? (
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setSelectedListDay("all")}
+                className={
+                  selectedListDay === "all"
+                    ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white"
+                    : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                }
+              >
+                Todos los días
+              </button>
+              {allDates.map((d) => {
+                const { weekday, dayMonth } = formatShortHeaderDate(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setSelectedListDay(d)}
+                    className={
+                      selectedListDay === d
+                        ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold capitalize text-white"
+                        : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium capitalize text-slate-600 hover:bg-slate-50"
+                    }
+                  >
+                    {weekday} {dayMonth}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {Object.entries(grouped)
+            .filter(
+              ([dateIso]) =>
+                selectedListDay === "all" || dateIso === selectedListDay
+            )
+            .map(([dateIso, daySlots]) => (
             <section key={dateIso} className="space-y-3">
               <h2 className="text-sm font-semibold capitalize text-slate-800">
                 {formatIsoDateLong(dateIso)}
               </h2>
 
-              <div className="grid gap-3">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {daySlots.map((slot) => {
                   const alreadyMine = mySlotSet.has(slot.slot_id);
                   const isStrict = slot.effective_capacity_mode === "strict";

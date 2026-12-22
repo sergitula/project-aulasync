@@ -4,10 +4,10 @@ import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   LuArchive,
-  LuChevronDown,
   LuCircleCheck,
   LuCirclePause,
   LuLink2,
+  LuMessageCircle,
   LuPencil,
   LuRotateCcw,
   LuTrash2,
@@ -16,8 +16,10 @@ import {
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { CountBadge } from "@/components/count-badge";
 import { FieldError } from "@/components/field-error";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
+import { buildWhatsAppHref, formatArPhone } from "@/lib/format-utils";
 import { withActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
@@ -86,8 +88,8 @@ function formatInactivityText(item: StudentWithActivity): {
     return {
       label:
         days === 0
-          ? "Sin clases aún (alta hoy)"
-          : `Sin clases desde su alta (${durationText})`,
+          ? "Sin clases · Alta hoy"
+          : `Sin clases · Alta ${durationText}`,
       tone: days >= 30 ? "warn" : "ok",
     };
   }
@@ -300,6 +302,8 @@ function StudentRow({
       : "Sin nombre cargado";
 
   const inactivity = formatInactivityText(item);
+  const formattedPhone = formatArPhone(student.whatsapp);
+  const waHref = buildWhatsAppHref(student.whatsapp);
 
   return (
     <li className="px-4 py-4 sm:px-6">
@@ -309,24 +313,12 @@ function StudentRow({
             <span className="text-sm font-semibold text-slate-900">
               {fullName}
             </span>
-            <span
-              className={
-                student.auth_user_id
-                  ? "rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-[#0F766E]"
-                  : "rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800"
-              }
-            >
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
               {student.auth_user_id ? "Google" : "Manual"}
             </span>
-            {student.is_active ? (
-              <span
-                className={
-                  student.can_book
-                    ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
-                    : "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900"
-                }
-              >
-                {student.can_book ? "Habilitado para reservar" : "Pendiente de alta"}
+            {student.is_active && !student.can_book ? (
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                Pendiente de alta
               </span>
             ) : null}
             <span
@@ -335,16 +327,33 @@ function StudentRow({
                   ? "rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700"
                   : inactivity.tone === "warn"
                     ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900"
-                    : "rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                    : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"
               }
             >
               {inactivity.label}
             </span>
           </div>
-          <p className="text-xs text-slate-600">
-            {student.email ?? "Sin correo registrado"}
-            {student.whatsapp ? ` · WhatsApp: ${student.whatsapp}` : ""}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+            <span>{student.email ?? "Sin correo registrado"}</span>
+            {formattedPhone ? (
+              <>
+                <span className="text-slate-400">·</span>
+                <span className="font-mono tabular-nums">{formattedPhone}</span>
+                {waHref ? (
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Enviar WhatsApp a ${fullName}`}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:text-[#6EE7B7]"
+                  >
+                    <LuMessageCircle className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">WhatsApp</span>
+                  </a>
+                ) : null}
+              </>
+            ) : null}
+          </div>
           {student.teacher_notes ? (
             <p className="text-xs italic text-slate-500">
               Nota docente: {student.teacher_notes}
@@ -507,7 +516,7 @@ function StudentRow({
                 disabled={isTogglingCanBook}
                 className={
                   student.can_book
-                    ? "inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+                    ? "inline-flex items-center gap-1 rounded-lg border border-amber-300/70 bg-amber-50/30 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-60 dark:border-amber-400/35 dark:text-amber-300"
                     : "inline-flex items-center gap-1 rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
                 }
               >
@@ -520,9 +529,7 @@ function StudentRow({
                   <>
                     <LuCircleCheck className="h-3.5 w-3.5" />
                     <span>
-                      {isTogglingCanBook
-                        ? "Habilitando..."
-                        : "Dar alta (habilitar)"}
+                      {isTogglingCanBook ? "Habilitando..." : "Dar alta"}
                     </span>
                   </>
                 )}
@@ -573,6 +580,7 @@ function StudentRow({
           ) : item.canHardDelete ? (
             <button
               type="button"
+              title="Sin clases ni pagos registrados: se puede eliminar definitivamente"
               onClick={() => {
                 setConfirmMode((m) => (m === "delete" ? null : "delete"));
                 setEditing(false);
@@ -585,11 +593,12 @@ function StudentRow({
           ) : (
             <button
               type="button"
+              title="Tiene historial de clases o pagos: se archiva sin borrar su cuenta corriente"
               onClick={() => {
                 setConfirmMode((m) => (m === "archive" ? null : "archive"));
                 setEditing(false);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300/70 bg-amber-50/40 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-400/35 dark:text-amber-300"
             >
               <LuArchive className="h-3.5 w-3.5" />
               <span>Dar de baja</span>
@@ -786,8 +795,8 @@ export function StudentsManager({
 
   function pillCls(active: boolean) {
     return active
-      ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
-      : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
+      ? "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
+      : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
   }
 
   return (
@@ -796,19 +805,10 @@ export function StudentsManager({
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className={
-            showCreateForm
-              ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-              : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
-          }
+          className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554]"
         >
           <LuUserPlus className="h-4 w-4" />
           <span>Registrar alumno manual</span>
-          <LuChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${
-              showCreateForm ? "rotate-180" : ""
-            }`}
-          />
         </button>
       </div>
 
@@ -817,12 +817,12 @@ export function StudentsManager({
           <div className="flex items-center gap-2">
             <LuUserPlus className="h-4.5 w-4.5 text-[#1E3A8A]" />
             <h2 className="text-base font-semibold text-slate-900">
-              Alta manual de alumno (de imprevisto)
+              Alta manual de alumno
             </h2>
           </div>
         <p className="mt-1 text-sm text-slate-600">
-          Cargá un alumno sin requerir inicio de sesión previo. Si luego ingresa
-          con Google usando el mismo correo, su historial se vinculará
+          Cargá un alumno sin inicio de sesión previo. Si luego ingresa con
+          Google usando el mismo correo, su historial se vinculará
           automáticamente.
         </p>
 
@@ -846,14 +846,14 @@ export function StudentsManager({
                 htmlFor="manual-first-name"
                 className="block text-xs font-medium text-slate-700"
               >
-                Nombre real
+                Nombre <span className="text-red-500">*</span>
               </label>
               <input
                 id="manual-first-name"
                 type="text"
                 placeholder="Ej. Lucas"
                 {...createStudentForm.register("first_name", {
-                  validate: (v) => validatePersonName(v, "el nombre real"),
+                  validate: (v) => validatePersonName(v, "el nombre"),
                 })}
                 className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
                   Boolean(createStudentForm.formState.errors.first_name)
@@ -868,7 +868,7 @@ export function StudentsManager({
                 htmlFor="manual-last-name"
                 className="block text-xs font-medium text-slate-700"
               >
-                Apellido
+                Apellido <span className="text-red-500">*</span>
               </label>
               <input
                 id="manual-last-name"
@@ -890,12 +890,12 @@ export function StudentsManager({
                 htmlFor="manual-whatsapp"
                 className="block text-xs font-medium text-slate-700"
               >
-                WhatsApp
+                WhatsApp <span className="text-red-500">*</span>
               </label>
               <input
                 id="manual-whatsapp"
                 type="tel"
-                placeholder="Ej. +54 9 383 4043809"
+                placeholder="Ej. +54 9 383 404-3809"
                 {...createStudentForm.register("whatsapp", {
                   validate: (v) => validateWhatsappField(v, true),
                 })}
@@ -912,7 +912,7 @@ export function StudentsManager({
                 htmlFor="manual-email"
                 className="block text-xs font-medium text-slate-700"
               >
-                Correo (opcional)
+                Correo electrónico
               </label>
               <input
                 id="manual-email"
@@ -932,12 +932,17 @@ export function StudentsManager({
           </div>
 
           <div>
-            <label
-              htmlFor="manual-teacher-notes"
-              className="block text-xs font-medium text-slate-700"
-            >
-              Nivel / Notas privadas (opcional, solo docente)
-            </label>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="manual-teacher-notes"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Nivel y notas privadas
+              </label>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                Solo docente
+              </span>
+            </div>
             <textarea
               id="manual-teacher-notes"
               rows={2}
@@ -947,13 +952,25 @@ export function StudentsManager({
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={isCreating}
-            className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554] disabled:opacity-60"
-          >
-            {isCreating ? "Guardando..." : "Registrar alumno"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="submit"
+              disabled={isCreating}
+              className="rounded-lg bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554] disabled:opacity-60"
+            >
+              {isCreating ? "Guardando..." : "Registrar alumno"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateForm(false);
+                createStudentForm.reset();
+              }}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+          </div>
         </form>
         </section>
       ) : null}
@@ -964,8 +981,9 @@ export function StudentsManager({
             <div className="flex items-center gap-2">
               <LuUserCheck className="h-4.5 w-4.5 text-[#1E3A8A]" />
               <h2 className="text-base font-semibold text-slate-900">
-                Padrón de alumnos ({filtered.length})
+                Padrón de alumnos
               </h2>
+              <CountBadge count={filtered.length} />
             </div>
             <input
               type="search"
@@ -979,38 +997,55 @@ export function StudentsManager({
           <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
             <button
               type="button"
+              onClick={() => setStatusFilter("all")}
+              className={pillCls(statusFilter === "all")}
+            >
+              <span>Todos</span>
+              <CountBadge count={counts.all} active={statusFilter === "all"} />
+            </button>
+            <button
+              type="button"
               onClick={() => setStatusFilter("active")}
               className={pillCls(statusFilter === "active")}
             >
-              Activos ({counts.active})
+              <span>Activos</span>
+              <CountBadge
+                count={counts.active}
+                active={statusFilter === "active"}
+              />
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter("pending_approval")}
               className={pillCls(statusFilter === "pending_approval")}
             >
-              Pendientes de alta ({counts.pendingApproval})
+              <span>Pendientes de alta</span>
+              <CountBadge
+                count={counts.pendingApproval}
+                active={statusFilter === "pending_approval"}
+              />
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter("inactive_30")}
               className={pillCls(statusFilter === "inactive_30")}
             >
-              Inactivos +30 días ({counts.inactive30})
+              <span>Inactivos +30 días</span>
+              <CountBadge
+                count={counts.inactive30}
+                active={statusFilter === "inactive_30"}
+              />
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter("archived")}
               className={pillCls(statusFilter === "archived")}
             >
-              Dados de baja ({counts.archived})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("all")}
-              className={pillCls(statusFilter === "all")}
-            >
-              Todos ({counts.all})
+              <span>Dados de baja</span>
+              <CountBadge
+                count={counts.archived}
+                active={statusFilter === "archived"}
+              />
             </button>
           </div>
         </div>
