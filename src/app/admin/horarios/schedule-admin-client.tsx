@@ -13,6 +13,8 @@ import {
   LuBell,
   LuCheck,
   LuChevronDown,
+  LuChevronLeft,
+  LuChevronRight,
   LuCircleX,
   LuFilter,
   LuPlus,
@@ -2652,21 +2654,38 @@ export function ScheduleAdminClient({
                     </div>
 
                     {totalWeekPages > 1 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {Array.from({ length: totalWeekPages }).map((_, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => setAgendaWeekPage(idx)}
-                            className={
-                              safeWeekPage === idx
-                                ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
-                                : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                            }
-                          >
-                            Semana {idx + 1}
-                          </button>
-                        ))}
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={safeWeekPage === 0}
+                          onClick={() =>
+                            setAgendaWeekPage((p) => Math.max(0, p - 1))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <LuChevronLeft className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">
+                            Semana anterior
+                          </span>
+                        </button>
+                        <span className="px-1.5 font-mono text-[11px] font-medium text-slate-500 tabular-nums">
+                          {safeWeekPage + 1} / {totalWeekPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safeWeekPage + 1 >= totalWeekPages}
+                          onClick={() =>
+                            setAgendaWeekPage((p) =>
+                              p + 1 < totalWeekPages ? p + 1 : p
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <span className="hidden sm:inline">
+                            Semana siguiente
+                          </span>
+                          <LuChevronRight className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     ) : null}
                   </div>
@@ -2711,7 +2730,7 @@ export function ScheduleAdminClient({
                     >
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50">
-                          <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                          <th className="sticky left-0 z-10 w-24 border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
                             Horario
                           </th>
                           {tableDates.map((dateIso) => {
@@ -2732,12 +2751,28 @@ export function ScheduleAdminClient({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {tableRows.map((row) => (
-                          <tr key={row.key} className="hover:bg-slate-50/40">
-                            <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700">
-                              {formatTimeShort(row.start)}–
-                              {formatTimeShort(row.end)}
-                            </td>
+                        {tableRows.map((row, rowIdx) => {
+                          const isAfternoon =
+                            timeToMinutes(row.start) >= 13 * 60;
+                          const prevIsMorning =
+                            rowIdx > 0 &&
+                            timeToMinutes(tableRows[rowIdx - 1].start) <
+                              13 * 60;
+                          const showShiftDivider = isAfternoon && prevIsMorning;
+
+                          return (
+                            <tr
+                              key={row.key}
+                              className={`hover:bg-slate-50/40 ${
+                                showShiftDivider
+                                  ? "border-t-2 border-t-slate-300 dark:border-t-slate-600"
+                                  : ""
+                              }`}
+                            >
+                              <td className="sticky left-0 z-10 whitespace-nowrap border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700 tabular-nums">
+                                {formatTimeShort(row.start)}–
+                                {formatTimeShort(row.end)}
+                              </td>
                             {tableDates.map((dateIso) => {
                               const cellSlot = (groupedSlots[dateIso] ?? []).find(
                                 (s) =>
@@ -2870,9 +2905,19 @@ export function ScheduleAdminClient({
                               );
                             })}
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">
+                      <span>
+                        <strong className="font-mono text-slate-400">—</strong>{" "}
+                        Sin franja creada
+                      </span>
+                      <span>
+                        Línea divisoria: separación entre turno Mañana y Tarde
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : (

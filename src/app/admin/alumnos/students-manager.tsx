@@ -550,10 +550,10 @@ function StudentRow({
                 setEditing(false);
                 setConfirmMode(null);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-violet-300/60 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-800 hover:bg-violet-500/20 dark:text-violet-300"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <LuLink2 className="h-3.5 w-3.5" />
-              <span>{linkingParent ? "Cerrar vínculo" : "Padre/Tutor de..."}</span>
+              <span>{linkingParent ? "Cerrar vínculo" : "Vincular tutor"}</span>
             </button>
           ) : null}
 
@@ -972,7 +972,7 @@ export function StudentsManager({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por nombre, correo o WhatsApp..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 sm:w-72"
+              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 sm:w-80"
             />
           </div>
 

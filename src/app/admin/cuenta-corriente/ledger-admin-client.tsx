@@ -8,6 +8,7 @@ import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
 import { ToggleChip } from "@/components/toggle-chip";
 import { formatCurrency } from "@/lib/format-currency";
+import { formatDateTime24h, formatDateTimeFull24h } from "@/lib/format-utils";
 import { withActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
@@ -41,13 +42,7 @@ export interface LedgerEntryItem {
 }
 
 function formatDateTimeShort(isoTimestamp: string): string {
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(isoTimestamp));
+  return formatDateTime24h(isoTimestamp);
 }
 
 function studentDisplayName(s: LedgerStudentItem): string {
@@ -796,7 +791,10 @@ export function LedgerAdminClient({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-slate-500">
+                        <span
+                          title={formatDateTimeFull24h(entry.occurred_at)}
+                          className="font-mono text-xs text-slate-500 tabular-nums"
+                        >
                           {formatDateTimeShort(entry.occurred_at)}
                         </span>
                         <span className="font-medium text-slate-900">
@@ -819,7 +817,7 @@ export function LedgerAdminClient({
 
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
                       <span
-                        className={`font-mono text-sm font-semibold ${
+                        className={`font-mono text-sm font-semibold tabular-nums ${
                           isCharge ? "text-slate-900" : "text-[#0F766E]"
                         }`}
                       >

@@ -145,13 +145,13 @@ export function ReportsClient({ todayIso }: { todayIso: string }) {
               <strong>Panel Resumen</strong> con KPIs.
             </p>
           </div>
-          <div className="mt-6">
+          <div className="mt-auto pt-6">
             <a
               href={`/api/admin/reportes/integral${query}`}
               download
-              className="inline-flex w-full items-center justify-center rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0D5F59]"
+              className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0D5F59]"
             >
-              Descargar Reporte Integral (.xlsx)
+              Descargar integral
             </a>
           </div>
         </div>
@@ -170,13 +170,13 @@ export function ReportsClient({ todayIso }: { todayIso: string }) {
               estado (Reservada, Confirmada, Cancelada, Dictada o No dictada).
             </p>
           </div>
-          <div className="mt-6">
+          <div className="mt-auto pt-6">
             <a
               href={`/api/admin/reportes/horarios${query}`}
               download
-              className="inline-flex w-full items-center justify-center rounded-lg bg-[#1E3A8A] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554]"
+              className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-lg bg-[#1E3A8A] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554]"
             >
-              Descargar Horarios y Clases (.xlsx)
+              Descargar horarios
             </a>
           </div>
         </div>
@@ -196,13 +196,13 @@ export function ReportsClient({ todayIso }: { todayIso: string }) {
               los cargos y abonos.
             </p>
           </div>
-          <div className="mt-6">
+          <div className="mt-auto pt-6">
             <a
               href={`/api/admin/reportes/cuenta-corriente${query}`}
               download
-              className="inline-flex w-full items-center justify-center rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0D5F59]"
+              className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-lg bg-[#0F766E] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0D5F59]"
             >
-              Descargar Pagos y Cuenta Corriente (.xlsx)
+              Descargar cuenta corriente
             </a>
           </div>
         </div>

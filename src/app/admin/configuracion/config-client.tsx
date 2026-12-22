@@ -9,12 +9,12 @@ import { FieldError } from "@/components/field-error";
 import { ToggleChip } from "@/components/toggle-chip";
 import type { Database } from "@/types/database.types";
 import { formatDurationMinutes } from "@/lib/date-utils";
+import { formatDateTime24h, formatDateTimeFull24h } from "@/lib/format-utils";
 import { withActionToast } from "@/lib/use-action-toast";
 import {
   inputBorderClass,
   validateEmailOptional,
   validateIntegerRange,
-  validateShortText,
 } from "@/lib/validations/forms";
 import {
   clearNotificationLogsByAdmin,
@@ -262,13 +262,9 @@ export function ConfigAdminClient({
   const [globalMode, setGlobalMode] = useState<"strict" | "mixed">(
     settings.default_capacity_mode === "mixed" ? "mixed" : "strict"
   );
-  const [globalLeadMinutes, setGlobalLeadMinutes] = useState<number>(
-    settings.confirmation_lead_minutes
-  );
   const globalForm = useForm<{
     default_capacity_mode: "strict" | "mixed";
     default_mixed_capacity: string;
-    confirmation_lead_minutes: string;
     currency: string;
   }>({
     mode: "onBlur",
@@ -277,8 +273,7 @@ export function ConfigAdminClient({
       default_capacity_mode:
         settings.default_capacity_mode === "mixed" ? "mixed" : "strict",
       default_mixed_capacity: String(settings.default_mixed_capacity),
-      confirmation_lead_minutes: String(settings.confirmation_lead_minutes),
-      currency: settings.currency,
+      currency: settings.currency || "ARS",
     },
   });
 
@@ -305,16 +300,93 @@ export function ConfigAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
-        {tabBtn("students", "Notificaciones a alumnos", "Alumnos", LuMail)}
-        {tabBtn("teacher", "Notificaciones al docente", "Docente", LuBell)}
-        {tabBtn("general", "Configuración global", "Global", LuSettings)}
-        {tabBtn(
-          "history",
-          `Historial de notificaciones (${notificationLogs.length})`,
-          `Historial (${notificationLogs.length})`,
-          LuHistory
-        )}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
+          {tabBtn("students", "Notificaciones a alumnos", "Alumnos", LuMail)}
+          {tabBtn("teacher", "Notificaciones al docente", "Docente", LuBell)}
+          {tabBtn("general", "Configuración global", "Global", LuSettings)}
+          {tabBtn(
+            "history",
+            `Historial de notificaciones (${notificationLogs.length})`,
+            `Historial (${notificationLogs.length})`,
+            LuHistory
+          )}
+        </div>
+
+        {/* Estado global del servicio automático (cubre Alumnos + Docente) */}
+        <div className="group relative self-start md:shrink-0 md:self-auto">
+          <button
+            type="button"
+            onClick={() => setCronTooltipOpen((v) => !v)}
+            onBlur={() => setCronTooltipOpen(false)}
+            aria-expanded={cronTooltipOpen}
+            className={
+              cronHealth === "active"
+                ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-500/15 dark:border-[#6EE7B7]/30 dark:text-[#6EE7B7]"
+                : cronHealth === "delayed"
+                  ? "inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-300"
+                  : "inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100"
+            }
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                cronHealth === "active"
+                  ? "bg-emerald-500 dark:bg-[#6EE7B7]"
+                  : cronHealth === "delayed"
+                    ? "bg-amber-500 dark:bg-amber-400"
+                    : "bg-slate-400"
+              }`}
+            />
+            <span>
+              {cronHealth === "active"
+                ? "Servicio programado conectado"
+                : cronHealth === "delayed"
+                  ? "Sin chequeo reciente"
+                  : "Servicio pendiente"}
+            </span>
+            <LuInfo className="h-3.5 w-3.5 opacity-75" />
+          </button>
+
+          <div
+            role="tooltip"
+            className={`pointer-events-none absolute left-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg transition-opacity md:right-0 md:left-auto sm:w-80 ${
+              cronTooltipOpen
+                ? "opacity-100"
+                : "opacity-0 group-hover:opacity-100"
+            }`}
+          >
+            <p className="font-semibold text-slate-900">
+              Estado del servicio programado
+            </p>
+            <p className="mt-1">
+              Revisa tus clases cada 10 minutos en segundo plano y dispara los
+              avisos que estén habilitados en modo Automático.
+            </p>
+            <ul className="mt-2 space-y-0.5 text-[11px]">
+              <li>
+                · Alumnos:{" "}
+                <strong className="text-slate-800">
+                  {settings.reminder_dispatch_mode === "manual"
+                    ? "Modo Manual (en pausa, solo envío a pedido)"
+                    : "Automático activo"}
+                </strong>
+              </li>
+              <li>
+                · Docente:{" "}
+                <strong className="text-slate-800">
+                  {settings.teacher_reminder_enabled
+                    ? "Recordatorio previo activo"
+                    : "Desactivado"}
+                </strong>
+              </li>
+            </ul>
+            <p className="mt-2 font-medium text-[#0F766E]">
+              {lastCronRelative
+                ? `Último chequeo registrado: ${lastCronRelative}.`
+                : "Todavía no registró su primera ejecución automática."}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* TAB 1: NOTIFICACIONES A ALUMNOS */}
@@ -332,84 +404,24 @@ export function ConfigAdminClient({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+              <span
+                className={
+                  settings.reminder_dispatch_mode === "manual"
+                    ? "inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-amber-300/60 bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/35 dark:text-amber-300"
+                    : "inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-[#6EE7B7]/35 dark:text-[#6EE7B7]"
+                }
+              >
                 <span
-                  className={
+                  className={`h-2 w-2 rounded-full ${
                     settings.reminder_dispatch_mode === "manual"
-                      ? "inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/35 dark:text-amber-300"
-                      : "inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-[#6EE7B7]/35 dark:text-[#6EE7B7]"
-                  }
-                >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      settings.reminder_dispatch_mode === "manual"
-                        ? "bg-amber-500 dark:bg-amber-400"
-                        : "bg-emerald-500 dark:bg-[#6EE7B7]"
-                    }`}
-                  />
-                  {settings.reminder_dispatch_mode === "manual"
-                    ? "Modo Manual"
-                    : "Modo Automático"}
-                </span>
-
-                {/* Indicador vivo del servicio automático con tooltip explicativo */}
-                <div className="group relative">
-                  <button
-                    type="button"
-                    onClick={() => setCronTooltipOpen((v) => !v)}
-                    onBlur={() => setCronTooltipOpen(false)}
-                    aria-expanded={cronTooltipOpen}
-                    className={
-                      cronHealth === "active"
-                        ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-500/15 dark:border-[#6EE7B7]/30 dark:text-[#6EE7B7]"
-                        : cronHealth === "delayed"
-                          ? "inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-300"
-                          : "inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100"
-                    }
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        cronHealth === "active"
-                          ? "bg-emerald-500 dark:bg-[#6EE7B7]"
-                          : cronHealth === "delayed"
-                            ? "bg-amber-500 dark:bg-amber-400"
-                            : "bg-slate-400"
-                      }`}
-                    />
-                    <span>
-                      {cronHealth === "active"
-                        ? "Envío automático activo"
-                        : cronHealth === "delayed"
-                          ? "Sin chequeo reciente"
-                          : "Servicio pendiente"}
-                    </span>
-                    <LuInfo className="h-3.5 w-3.5 opacity-75" />
-                  </button>
-
-                  <div
-                    role="tooltip"
-                    className={`pointer-events-none absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg transition-opacity sm:w-80 ${
-                      cronTooltipOpen
-                        ? "opacity-100"
-                        : "opacity-0 group-hover:opacity-100"
-                    }`}
-                  >
-                    <p className="font-semibold text-slate-900">
-                      ¿Qué es el servicio automático?
-                    </p>
-                    <p className="mt-1">
-                      Revisa tus clases cada 10 minutos en segundo plano y envía
-                      los recordatorios configurados aunque no tengas la página
-                      abierta.
-                    </p>
-                    <p className="mt-1.5 font-medium text-[#0F766E]">
-                      {lastCronRelative
-                        ? `Último chequeo registrado: ${lastCronRelative}.`
-                        : "Todavía no registró su primera ejecución automática."}
-                    </p>
-                  </div>
-                </div>
-              </div>
+                      ? "bg-amber-500 dark:bg-amber-400"
+                      : "bg-emerald-500 dark:bg-[#6EE7B7]"
+                  }`}
+                />
+                {settings.reminder_dispatch_mode === "manual"
+                  ? "Modo Manual · En espera"
+                  : "Modo Automático"}
+              </span>
             </div>
 
             {!hasEmailProvider ? (
@@ -515,6 +527,29 @@ export function ConfigAdminClient({
                         = {formatDurationClean(remLeadMinutes)} antes de la clase
                       </p>
                     ) : null}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {[15, 30, 60, 120].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => {
+                            setRemLeadMinutes(m);
+                            remSettingsForm.setValue(
+                              "confirmation_lead_minutes",
+                              String(m),
+                              { shouldValidate: true }
+                            );
+                          }}
+                          className={
+                            remLeadMinutes === m
+                              ? "rounded-md bg-[#1E3A8A] px-2 py-0.5 text-[11px] font-semibold text-white"
+                              : "rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-100"
+                          }
+                        >
+                          {formatDurationMinutes(m)}
+                        </button>
+                      ))}
+                    </div>
                   </>
                 )}
               </div>
@@ -891,17 +926,13 @@ export function ConfigAdminClient({
                     : 1
                   : rawCap;
               fd.set("default_mixed_capacity", String(safeCap));
-              fd.set(
-                "confirmation_lead_minutes",
-                String(vals.confirmation_lead_minutes)
-              );
               fd.set("currency", vals.currency);
               fd.set("timezone", settings.timezone);
               startTransition(() => settingsAction(fd));
             })}
             className="mt-5 space-y-4"
           >
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700">
                   Modalidad global
@@ -933,103 +964,55 @@ export function ConfigAdminClient({
                 </select>
                 <p className="mt-1 text-[11px] text-slate-500">
                   {globalMode === "strict"
-                    ? "1 alumno por turno o mismo grupo y tema."
-                    : "Permite varios alumnos simultáneos."}
+                    ? "Cupo fijo de 1 alumno por turno o mismo grupo y tema."
+                    : "Permite varios alumnos simultáneos de distintas materias."}
                 </p>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {globalMode === "strict"
-                    ? "Cupo en modo Estricto"
-                    : "Cupo mixto por defecto"}
-                </label>
-                {globalMode === "strict" ? (
-                  <input
-                    key="strict-cap"
-                    type="number"
-                    disabled
-                    value={1}
-                    readOnly
-                    className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 opacity-60"
-                  />
-                ) : (
+
+              {globalMode === "mixed" ? (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Cupo máximo por turno
+                  </label>
                   <input
                     key="mixed-cap"
                     type="number"
                     {...globalForm.register("default_mixed_capacity", {
                       validate: (v) =>
-                        validateIntegerRange(v, 2, 20, "El cupo mixto"),
+                        validateIntegerRange(v, 2, 20, "El cupo máximo"),
                     })}
                     className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
                       Boolean(globalForm.formState.errors.default_mixed_capacity)
                     )}`}
                   />
-                )}
-                {globalMode === "strict" ? (
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Fijo en 1 alumno. Cambiá a Mixta para configurar de 2 a 20.
-                  </p>
-                ) : (
                   <FieldError
                     message={
                       globalForm.formState.errors.default_mixed_capacity
                         ?.message
                     }
                   />
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Antelación de aviso al alumno
-                </label>
-                <div className="relative mt-1">
-                  <input
-                    type="number"
-                    {...globalForm.register("confirmation_lead_minutes", {
-                      validate: (v) =>
-                        validateIntegerRange(v, 15, 1440, "La antelación"),
-                      onChange: (e) =>
-                        setGlobalLeadMinutes(Number(e.target.value)),
-                    })}
-                    className={`w-full rounded-lg border py-2 pr-12 pl-3 text-sm text-slate-900 ${inputBorderClass(
-                      Boolean(
-                        globalForm.formState.errors.confirmation_lead_minutes
-                      )
-                    )}`}
-                  />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400">
-                    min
-                  </span>
+                  {!globalForm.formState.errors.default_mixed_capacity ? (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Entre 2 y 20 alumnos simultáneos.
+                    </p>
+                  ) : null}
                 </div>
-                <FieldError
-                  message={
-                    globalForm.formState.errors.confirmation_lead_minutes
-                      ?.message
-                  }
-                />
-                {!globalForm.formState.errors.confirmation_lead_minutes ? (
-                  <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                    = {formatDurationClean(globalLeadMinutes)} antes de la clase
-                  </p>
-                ) : null}
-              </div>
+              ) : null}
+
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Moneda
+                  Moneda de precios y saldos
                 </label>
-                <input
-                  type="text"
-                  {...globalForm.register("currency", {
-                    validate: (v) =>
-                      validateShortText(v, 2, 10, "La moneda"),
-                  })}
-                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
-                    Boolean(globalForm.formState.errors.currency)
-                  )}`}
-                />
-                <FieldError
-                  message={globalForm.formState.errors.currency?.message}
-                />
+                <select
+                  {...globalForm.register("currency")}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="ARS">ARS — Peso argentino</option>
+                  <option value="USD">USD — Dólar estadounidense</option>
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  La antelación de avisos se configura en la pestaña Alumnos.
+                </p>
               </div>
             </div>
 
@@ -1164,7 +1147,12 @@ export function ConfigAdminClient({
                       </div>
                       <p className="text-slate-500">
                         Para: {log.recipient_email} ·{" "}
-                        {new Date(log.created_at).toLocaleString("es-AR")}
+                        <span
+                          title={formatDateTimeFull24h(log.created_at)}
+                          className="font-mono tabular-nums"
+                        >
+                          {formatDateTime24h(log.created_at)}
+                        </span>
                         {log.error_message ? ` · Error: ${log.error_message}` : ""}
                       </p>
                     </div>

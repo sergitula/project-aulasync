@@ -10,7 +10,14 @@ import {
   useTransition,
 } from "react";
 import Link from "next/link";
-import { LuCheck, LuInfo, LuMonitor, LuUser } from "react-icons/lu";
+import {
+  LuCheck,
+  LuChevronLeft,
+  LuChevronRight,
+  LuInfo,
+  LuMonitor,
+  LuUser,
+} from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { ToggleChip } from "@/components/toggle-chip";
@@ -477,7 +484,7 @@ export function ScheduleGridClient({
   const [shiftFilter, setShiftFilter] = useState<"all" | "morning" | "afternoon">(
     "all"
   );
-  const [weekPage, setWeekPage] = useState<0 | 1>(0);
+  const [weekPage, setWeekPage] = useState<number>(0);
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
   const bookingPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -758,32 +765,35 @@ export function ScheduleGridClient({
         /* VISTA TABLA TRADICIONAL */
         <div className="space-y-4">
           {allDates.length > 7 ? (
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-600">
                 Tocá cualquier horario libre para elegir duración y reservar.
               </p>
-              <div className="flex gap-2">
+              <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setWeekPage(0)}
-                  className={
-                    weekPage === 0
-                      ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  }
+                  disabled={weekPage === 0}
+                  onClick={() => setWeekPage((p) => Math.max(0, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Semana 1
+                  <LuChevronLeft className="h-3.5 w-3.5" />
+                  <span>Semana anterior</span>
                 </button>
+                <span className="px-2 font-mono text-[11px] font-medium text-slate-500 tabular-nums">
+                  {weekPage + 1} / {Math.ceil(allDates.length / 7)}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setWeekPage(1)}
-                  className={
-                    weekPage === 1
-                      ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  disabled={(weekPage + 1) * 7 >= allDates.length}
+                  onClick={() =>
+                    setWeekPage((p) =>
+                      (p + 1) * 7 < allDates.length ? p + 1 : p
+                    )
                   }
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Semana 2
+                  <span>Semana siguiente</span>
+                  <LuChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
@@ -823,7 +833,7 @@ export function ScheduleGridClient({
             >
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                  <th className="sticky left-0 z-10 w-24 border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
                     Horario
                   </th>
                   {tableDates.map((dateIso) => {
@@ -843,11 +853,25 @@ export function ScheduleGridClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {tableRows.map((row) => (
-                  <tr key={row.key} className="hover:bg-slate-50/40">
-                    <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700">
-                      {formatTimeShort(row.start)}–{formatTimeShort(row.end)}
-                    </td>
+                {tableRows.map((row, rowIdx) => {
+                  const isAfternoon = timeToMinutes(row.start) >= 13 * 60;
+                  const prevIsMorning =
+                    rowIdx > 0 &&
+                    timeToMinutes(tableRows[rowIdx - 1].start) < 13 * 60;
+                  const showShiftDivider = isAfternoon && prevIsMorning;
+
+                  return (
+                    <tr
+                      key={row.key}
+                      className={`hover:bg-slate-50/40 ${
+                        showShiftDivider
+                          ? "border-t-2 border-t-slate-300 dark:border-t-slate-600"
+                          : ""
+                      }`}
+                    >
+                      <td className="sticky left-0 z-10 whitespace-nowrap border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700 tabular-nums">
+                        {formatTimeShort(row.start)}–{formatTimeShort(row.end)}
+                      </td>
                     {tableDates.map((dateIso) => {
                       const cellSlot = (grouped[dateIso] ?? []).find(
                         (s) =>
@@ -982,7 +1006,11 @@ export function ScheduleGridClient({
                         return (
                           <td key={dateIso} className="px-1.5 py-1.5 text-center">
                             <span
-                              title="Requiere alta docente para reservar"
+                              title={
+                                isAdmin
+                                  ? "Vista previa docente"
+                                  : "Requiere alta docente para reservar"
+                              }
                               className="inline-block w-full rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#0F766E] opacity-80"
                             >
                               {cellLabel}
@@ -1014,9 +1042,17 @@ export function ScheduleGridClient({
                       );
                     })}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">
+              <span>
+                <strong className="font-mono text-slate-400">—</strong> Sin
+                franja publicada
+              </span>
+              <span>Línea divisoria: separación entre turno Mañana y Tarde</span>
+            </div>
           </div>
         </div>
       ) : (
@@ -1187,11 +1223,11 @@ export function ScheduleGridClient({
                                     ? "Unirme a este grupo"
                                     : "Reservar desde aquí"}
                                 </button>
-                              ) : (
+                              ) : !isAdmin ? (
                                 <span className="inline-block rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
                                   Requiere alta docente
                                 </span>
-                              )
+                              ) : null
                             ) : (
                               <Link
                                 href={

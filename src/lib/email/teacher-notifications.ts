@@ -305,6 +305,21 @@ export async function sendTeacherUpcomingReminders(
       agendaUrl,
     });
 
+    // Reclamo atómico previo: evita duplicados si el cron y el botón manual se ejecutan a la vez
+    const claimedAt = new Date().toISOString();
+    const { data: claimedRows, error: claimError } = await supabase
+      .from("bookings")
+      .update({ teacher_reminder_sent_at: claimedAt })
+      .in("id", session.bookingIds)
+      .is("teacher_reminder_sent_at", null)
+      .select("id");
+
+    if (claimError || !claimedRows || claimedRows.length === 0) {
+      continue;
+    }
+
+    const claimedIds = claimedRows.map((r) => r.id);
+
     const res = await sendTransactionalEmail({
       to: teacherEmail,
       subject: mail.subject,
@@ -323,14 +338,17 @@ export async function sendTeacherUpcomingReminders(
 
     if (res.status === "sent") {
       summary.sent += 1;
+    } else {
       await supabase
         .from("bookings")
-        .update({ teacher_reminder_sent_at: new Date().toISOString() })
-        .in("id", session.bookingIds);
-    } else if (res.status === "skipped_no_provider") {
-      summary.skippedNoProvider += 1;
-    } else {
-      summary.failed += 1;
+        .update({ teacher_reminder_sent_at: null })
+        .in("id", claimedIds);
+
+      if (res.status === "skipped_no_provider") {
+        summary.skippedNoProvider += 1;
+      } else {
+        summary.failed += 1;
+      }
     }
   }
 
