@@ -158,3 +158,11 @@ La tabla de disponibilidad pública/alumno en `/horarios` SHALL adaptar su ancho
 #### Scenario: Tabla de `/horarios` con 1 o 2 días en pantalla móvil
 - **WHEN** un visitante o alumno abre la Vista Tabla en `/horarios` desde móvil y hay 1 o 2 días disponibles
 - **THEN** la tabla ocupa exactamente el ancho disponible sin forzar `min-w-[640px]` ni recortar el contenido de las celdas.
+
+### Requirement: Cabeceras de seguridad HTTP y Content Security Policy en `next.config.ts`
+Todas las respuestas servidas por la aplicación Next.js (`source: "/(.*)"`) SHALL incluir cabeceras de seguridad HTTP defensivas compatibles con Next.js 16 (`cacheComponents: true`), Google OAuth y Supabase, sin bloquear recursos legítimos ni romper rutas API o redirecciones.
+
+#### Scenario: Verificación de cabeceras en respuestas de páginas y API
+- **WHEN** un cliente solicita cualquier ruta de AulaSync
+- **THEN** la respuesta incluye `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()` y `Content-Security-Policy` con `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `connect-src` habilitado para `'self'` y Supabase (HTTP/WSS), e `img-src` habilitado para `'self'`, `data:` y avatares de Google (`https://*.googleusercontent.com`)
+- **AND** no se emite `Cross-Origin-Embedder-Policy: require-corp` ni se fuerza renderizado dinámico con nonces incompatible con Partial Prerendering.
