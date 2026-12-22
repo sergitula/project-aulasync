@@ -2,9 +2,15 @@
 
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { LuChevronDown, LuPlus } from "react-icons/lu";
+import {
+  LuArrowDownLeft,
+  LuArrowUpRight,
+  LuPlus,
+  LuRotateCcw,
+} from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { CountBadge } from "@/components/count-badge";
 import { FieldError } from "@/components/field-error";
 import { ToggleChip } from "@/components/toggle-chip";
 import { formatCurrency } from "@/lib/format-currency";
@@ -43,6 +49,17 @@ export interface LedgerEntryItem {
 
 function formatDateTimeShort(isoTimestamp: string): string {
   return formatDateTime24h(isoTimestamp);
+}
+
+function formatLedgerNoteDisplay(note: string | null): string {
+  if (!note) return "";
+  let text = note.trim();
+  text = text.replace(/^Clase dictada:\s*/i, "");
+  text = text.replace(
+    /\s*\(([^()]*\d{1,2}:\d{2}[^()]*)\)/g,
+    (_, inner: string) => ` · ${inner.replace(/-/g, "–")}`
+  );
+  return text;
 }
 
 function studentDisplayName(s: LedgerStudentItem): string {
@@ -198,13 +215,24 @@ export function LedgerAdminClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Resumen de ganancias
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Resumen de ganancias
+              </h2>
+              <span
+                className={
+                  earningsResetAt
+                    ? "rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-[#6EE7B7]"
+                    : "rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
+                }
+              >
+                {earningsResetAt ? "Período actual" : "Histórico completo"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
               {earningsResetAt
-                ? `Contabilizando desde el ${formatDateTimeShort(earningsResetAt)}`
-                : "Mostrando acumulado histórico completo"}
+                ? `Desde el ${formatDateTimeShort(earningsResetAt)}`
+                : "Acumulado desde el inicio"}
               {" · Resetear el período nunca altera los saldos ni el historial de tus alumnos."}
             </p>
           </div>
@@ -229,9 +257,10 @@ export function LedgerAdminClient({
             <button
               type="button"
               onClick={() => setConfirmingReset(true)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
             >
-              Resetear ganancias
+              <LuRotateCcw className="h-3.5 w-3.5" />
+              <span>Resetear ganancias</span>
             </button>
           </div>
         </div>
@@ -239,51 +268,45 @@ export function LedgerAdminClient({
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-4">
             <p className="text-xs font-medium text-[#0F766E]">
-              Ganancias cobradas (período)
+              Ganancias cobradas
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold text-[#0F766E]">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#0F766E]">
               {formatCurrency(earnings.periodPayments, currency)}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <p className="text-xs font-medium text-slate-600">
-              Clases dictadas (período)
+              Facturado en clases
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold text-slate-900">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900">
               {formatCurrency(earnings.periodCharges, currency)}
             </p>
           </div>
           <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4">
             <p className="text-xs font-medium text-amber-800">
-              Pendiente a cobrar (global hoy)
+              Pendiente a cobrar
             </p>
-            <p className="mt-1.5 font-mono text-2xl font-semibold text-amber-900">
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-amber-900">
               {formatCurrency(earnings.totalPending, currency)}
+            </p>
+            <p className="mt-1 text-[11px] text-amber-800/80 dark:text-amber-300/80">
+              Saldo total global
             </p>
           </div>
         </div>
       </section>
 
-      {/* Botones desplegables para Pagos y Deudas previas */}
+      {/* Botones desplegables para Pagos y Cargos */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
           onClick={() =>
             setOpenLedgerPanel((v) => (v === "payment" ? "none" : "payment"))
           }
-          className={
-            openLedgerPanel === "payment"
-              ? "inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-              : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
-          }
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59]"
         >
           <LuPlus className="h-4 w-4" />
-          <span>Registrar pago o pago adelantado</span>
-          <LuChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${
-              openLedgerPanel === "payment" ? "rotate-180" : ""
-            }`}
-          />
+          <span>{openLedgerPanel === "payment" ? "Cerrar pago" : "Registrar pago"}</span>
         </button>
 
         <button
@@ -293,17 +316,12 @@ export function LedgerAdminClient({
           }
           className={
             openLedgerPanel === "charge"
-              ? "inline-flex items-center gap-2 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-              : "inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+              ? "inline-flex items-center gap-1.5 rounded-xl border border-amber-400/70 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-900 transition-colors dark:border-amber-400/40 dark:text-amber-200"
+              : "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50/60 hover:text-amber-900 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-200"
           }
         >
           <LuPlus className="h-4 w-4" />
-          <span>Registrar deuda previa / cargo manual</span>
-          <LuChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${
-              openLedgerPanel === "charge" ? "rotate-180" : ""
-            }`}
-          />
+          <span>{openLedgerPanel === "charge" ? "Cerrar cargo" : "Registrar cargo"}</span>
         </button>
       </div>
 
@@ -581,8 +599,9 @@ export function LedgerAdminClient({
       {/* Saldos por alumno */}
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Saldos por cuenta ({balances.length})
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <span>Saldos por cuenta</span>
+            <CountBadge count={balances.length} />
           </h2>
           {selectedStudentId !== "all" ? (
             <button
@@ -671,7 +690,7 @@ export function LedgerAdminClient({
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                     <th className="px-6 py-3">Alumno</th>
-                    <th className="px-4 py-3 text-right">Cargos (Dictadas)</th>
+                    <th className="px-4 py-3 text-right">Cargos</th>
                     <th className="px-4 py-3 text-right">Pagos</th>
                     <th className="px-6 py-3 text-right">Saldo actual</th>
                   </tr>
@@ -719,15 +738,15 @@ export function LedgerAdminClient({
                             ) : null}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-xs text-slate-700">
+                        <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-slate-700">
                           {formatCurrency(row.charges, currency)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-xs text-[#0F766E]">
+                        <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-[#0F766E]">
                           {formatCurrency(row.payments, currency)}
                         </td>
                         <td className="px-6 py-3.5 text-right">
                           <span
-                            className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ${badge.cls}`}
+                            className={`inline-block rounded-full px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums ${badge.cls}`}
                           >
                             {badge.text}
                           </span>
@@ -746,9 +765,13 @@ export function LedgerAdminClient({
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Libro Mayor — Movimientos ({filteredEntries.length})
+            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+              <span>Movimientos</span>
+              <CountBadge count={filteredEntries.length} />
             </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Libro Mayor cronológico de cargos y pagos
+            </p>
           </div>
 
           <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -811,23 +834,38 @@ export function LedgerAdminClient({
                         </span>
                       </div>
                       {entry.note ? (
-                        <p className="text-xs text-slate-500">{entry.note}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatLedgerNoteDisplay(entry.note)}
+                        </p>
                       ) : null}
                     </div>
 
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
                       <span
-                        className={`font-mono text-sm font-semibold tabular-nums ${
+                        className={`inline-flex items-center gap-1 font-mono text-sm font-semibold tabular-nums ${
                           isCharge ? "text-slate-900" : "text-[#0F766E]"
                         }`}
                       >
-                        {isCharge ? "+" : "−"}
-                        {formatCurrency(Number(entry.amount), currency)}
+                        {isCharge ? (
+                          <LuArrowUpRight
+                            className="h-3.5 w-3.5 text-slate-400"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <LuArrowDownLeft
+                            className="h-3.5 w-3.5 text-[#0F766E]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>
+                          {isCharge ? "+" : "−"}
+                          {formatCurrency(Number(entry.amount), currency)}
+                        </span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setVoidingEntryId(entry.id)}
-                        className="min-h-8 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 md:min-h-0 md:rounded md:px-2 md:py-1 md:font-normal md:text-slate-500"
+                        className="min-h-8 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 md:min-h-0 md:rounded md:px-2 md:py-1"
                       >
                         Anular
                       </button>

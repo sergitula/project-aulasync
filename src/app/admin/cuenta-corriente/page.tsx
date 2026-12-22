@@ -55,7 +55,7 @@ async function AdminLedgerContent() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
         <div className="mb-8">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Cuenta corriente (Libro Mayor)
+            Cuenta corriente
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Controlá tus ganancias por período, seguí los cargos por clases

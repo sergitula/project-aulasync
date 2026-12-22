@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
+import { CountBadge } from "@/components/count-badge";
 import type { Database } from "@/types/database.types";
 import { withActionToast } from "@/lib/use-action-toast";
 import {
@@ -59,8 +60,9 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="border-b border-slate-200 px-6 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Catálogo de materias ({subjects.length})
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <span>Catálogo de materias</span>
+            <CountBadge count={subjects.length} />
           </h2>
         </div>
 
@@ -152,7 +154,16 @@ export function SubjectsManager({ subjects }: { subjects: SubjectRow[] }) {
                       />
                       <button
                         type="submit"
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        title={
+                          subject.is_active
+                            ? "Oculta la materia para nuevas reservas sin borrar el historial de clases pasadas."
+                            : "Vuelve a habilitar la materia para nuevas reservas."
+                        }
+                        className={
+                          subject.is_active
+                            ? "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
+                            : "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-400/50 hover:bg-emerald-50 hover:text-emerald-800"
+                        }
                       >
                         {subject.is_active ? "Desactivar" : "Reactivar"}
                       </button>

@@ -2,9 +2,17 @@
 
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { LuBell, LuHistory, LuInfo, LuMail, LuSettings } from "react-icons/lu";
+import {
+  LuBell,
+  LuHistory,
+  LuInfo,
+  LuMail,
+  LuSettings,
+  LuTrash2,
+} from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { CountBadge } from "@/components/count-badge";
 import { FieldError } from "@/components/field-error";
 import { ToggleChip } from "@/components/toggle-chip";
 import type { Database } from "@/types/database.types";
@@ -280,37 +288,37 @@ export function ConfigAdminClient({
   const tabBtn = (
     id: "students" | "teacher" | "general" | "history",
     label: string,
-    mobileLabel: string,
-    Icon: typeof LuMail
-  ) => (
-    <button
-      type="button"
-      onClick={() => setTab(id)}
-      className={
-        tab === id
-          ? "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white md:gap-2 md:px-4 md:text-sm"
-          : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 md:gap-2 md:px-4 md:text-sm"
-      }
-    >
-      <Icon className="h-4 w-4 shrink-0" />
-      <span className="md:hidden">{mobileLabel}</span>
-      <span className="hidden md:inline">{label}</span>
-    </button>
-  );
+    Icon: typeof LuMail,
+    badgeCount?: number
+  ) => {
+    const active = tab === id;
+    return (
+      <button
+        type="button"
+        onClick={() => setTab(id)}
+        className={
+          active
+            ? "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white md:text-sm"
+            : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 md:text-sm"
+        }
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        <span>{label}</span>
+        {typeof badgeCount === "number" ? (
+          <CountBadge count={badgeCount} active={active} />
+        ) : null}
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
-          {tabBtn("students", "Notificaciones a alumnos", "Alumnos", LuMail)}
-          {tabBtn("teacher", "Notificaciones al docente", "Docente", LuBell)}
-          {tabBtn("general", "Configuración global", "Global", LuSettings)}
-          {tabBtn(
-            "history",
-            `Historial de notificaciones (${notificationLogs.length})`,
-            `Historial (${notificationLogs.length})`,
-            LuHistory
-          )}
+        <div className="no-scrollbar inline-flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 md:flex-wrap md:overflow-visible">
+          {tabBtn("students", "Alumnos", LuMail)}
+          {tabBtn("teacher", "Docente", LuBell)}
+          {tabBtn("general", "Global", LuSettings)}
+          {tabBtn("history", "Historial", LuHistory, notificationLogs.length)}
         </div>
 
         {/* Estado global del servicio automático (cubre Alumnos + Docente) */}
@@ -606,65 +614,75 @@ export function ConfigAdminClient({
               <button
                 type="submit"
                 disabled={isSavingManualPrefs}
-                className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#172554] disabled:opacity-60"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60"
               >
                 {isSavingManualPrefs
                   ? "Guardando..."
                   : "Guardar avisos por acciones manuales"}
               </button>
             </form>
+          </section>
 
-            {/* Envíos manuales con confirmación */}
-            <div className="mt-6 space-y-3 rounded-xl border border-slate-200 p-4">
-              <h3 className="text-sm font-semibold text-slate-900">
+          {/* Sección separada: Envíos manuales puntuales con confirmación */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">
                 Envío manual de recordatorios
               </h3>
-              <div className="flex flex-wrap items-end gap-3">
+              <p className="mt-1 text-xs text-slate-600">
+                Dispará recordatorios en el acto: usá tu ventana configurada de{" "}
+                <strong>
+                  {formatDurationClean(settings.confirmation_lead_minutes)}
+                </strong>{" "}
+                o elegí un rango personalizado para una prueba o envío puntual
+                sin cambiar tu preferencia.
+              </p>
+            </div>
+            <div className="mt-4 flex flex-wrap items-end gap-3">
+              <button
+                type="button"
+                disabled={isTriggeringRem}
+                onClick={() => setConfirmBulkReminder({ mode: "configured" })}
+                className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
+              >
+                Enviar ventana actual ·{" "}
+                {formatDurationClean(settings.confirmation_lead_minutes)}
+              </button>
+
+              <div className="flex flex-wrap items-end gap-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">
+                    Rango personalizado
+                  </label>
+                  <div className="relative mt-1 w-28">
+                    <input
+                      type="number"
+                      min={15}
+                      max={4320}
+                      value={customSendMinutes}
+                      onChange={(e) =>
+                        setCustomSendMinutes(Number(e.target.value))
+                      }
+                      className="w-full rounded-lg border border-slate-300 py-1.5 pr-10 pl-2.5 text-xs text-slate-900"
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[11px] font-medium text-slate-400">
+                      min
+                    </span>
+                  </div>
+                </div>
                 <button
                   type="button"
                   disabled={isTriggeringRem}
-                  onClick={() => setConfirmBulkReminder({ mode: "configured" })}
-                  className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
+                  onClick={() =>
+                    setConfirmBulkReminder({
+                      mode: "custom",
+                      minutes: customSendMinutes,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                 >
-                  Enviar ventana actual ·{" "}
-                  {formatDurationClean(settings.confirmation_lead_minutes)}
+                  Enviar próximas {formatDurationClean(customSendMinutes)}
                 </button>
-
-                <div className="flex flex-wrap items-end gap-2">
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-600">
-                      Rango personalizado
-                    </label>
-                    <div className="relative mt-1 w-28">
-                      <input
-                        type="number"
-                        min={15}
-                        max={4320}
-                        value={customSendMinutes}
-                        onChange={(e) =>
-                          setCustomSendMinutes(Number(e.target.value))
-                        }
-                        className="w-full rounded-lg border border-slate-300 py-1.5 pr-10 pl-2.5 text-xs text-slate-900"
-                      />
-                      <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[11px] font-medium text-slate-400">
-                        min
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isTriggeringRem}
-                    onClick={() =>
-                      setConfirmBulkReminder({
-                        mode: "custom",
-                        minutes: customSendMinutes,
-                      })
-                    }
-                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    Enviar próximas {formatDurationClean(customSendMinutes)}
-                  </button>
-                </div>
               </div>
             </div>
           </section>
@@ -679,9 +697,8 @@ export function ConfigAdminClient({
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Recibí alertas inmediatas cuando un alumno reserve o cancele un
-            turno, destacadas como <strong>URGENTE · HOY</strong> si afectan el
-            mismo día o las próximas 12 horas, y un recordatorio previo antes de
-            cada clase.
+            turno, destacadas como urgentes si afectan el mismo día o las
+            próximas 12 horas, y un recordatorio previo antes de cada clase.
           </p>
 
           <form
@@ -744,7 +761,7 @@ export function ConfigAdminClient({
                 <span className="text-xs text-slate-600">
                   Envía un correo inmediato cada vez que un alumno reserva,
                   cancela desde Mis clases o rechaza desde el enlace de
-                  confirmación (confirmado o no).
+                  confirmación, esté confirmada o pendiente.
                 </span>
               </ToggleChip>
 
@@ -881,23 +898,18 @@ export function ConfigAdminClient({
 
           <form
             action={teacherTriggerAction}
-            className="mt-5 border-t border-slate-200 pt-5"
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-600">
-                ¿Querés probar el envío de recordatorios docentes para tus
-                clases inminentes ahora?
-              </p>
-              <button
-                type="submit"
-                disabled={isTriggeringTeacher}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-              >
-                {isTriggeringTeacher
-                  ? "Verificando..."
-                  : "Enviar recordatorios al docente ahora"}
-              </button>
-            </div>
+            <p className="text-xs text-slate-600">
+              Envío de prueba para clases inminentes del docente.
+            </p>
+            <button
+              type="submit"
+              disabled={isTriggeringTeacher}
+              className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {isTriggeringTeacher ? "Verificando..." : "Probar envío ahora"}
+            </button>
           </form>
         </section>
       ) : null}
@@ -1032,9 +1044,11 @@ export function ConfigAdminClient({
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Historial de notificaciones ({filteredLogs.length} de{" "}
-                {notificationLogs.length})
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                <span>Historial de notificaciones</span>
+                <CountBadge
+                  count={`${filteredLogs.length} / ${notificationLogs.length}`}
+                />
               </h2>
               <p className="mt-1 text-xs text-slate-600">
                 Reúne los últimos 100 correos enviados tanto a alumnos como al
@@ -1045,9 +1059,10 @@ export function ConfigAdminClient({
               <button
                 type="button"
                 onClick={() => setConfirmClearLogs(true)}
-                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
               >
-                Limpiar historial
+                <LuTrash2 className="h-3.5 w-3.5" />
+                <span>Limpiar historial</span>
               </button>
             ) : null}
           </div>

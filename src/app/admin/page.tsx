@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import {
+  LuArrowRight,
   LuBookOpen,
   LuCalendarDays,
   LuCircleCheck,
@@ -24,6 +25,7 @@ import {
   timeToMinutes,
 } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/format-currency";
+import { pluralize } from "@/lib/format-utils";
 import { AppNavbar } from "@/components/app-navbar";
 import { PageLoadingState } from "@/components/page-loading-state";
 import { UpcomingSessionsPanel } from "./upcoming-sessions-panel";
@@ -358,7 +360,7 @@ async function AdminDashboardContent() {
     pastUnclosedSessions.length > 0 ||
     topDebtors.length > 0;
 
-  const cards = [
+  const primaryCards = [
     {
       href: "/admin/horarios",
       icon: LuCalendarDays,
@@ -387,21 +389,21 @@ async function AdminDashboardContent() {
       href: "/admin/materias",
       icon: LuBookOpen,
       title: "Catálogo de materias",
-      desc: "Agregá, renombrá o activá/desactivá materias disponibles.",
+      desc: "Agregá, renombrá o activá y desactivá materias disponibles.",
     },
     {
       href: "/admin/reportes",
       icon: LuFileSpreadsheet,
-      title: "Reportes Excel (.xlsx)",
+      title: "Reportes Excel",
       desc: "Planilla integral con fórmulas y reportes de clases o pagos.",
     },
-    {
-      href: "/admin/configuracion",
-      icon: LuSettings,
-      title: "Configuración y notificaciones",
-      desc: "Correos a alumnos, avisos y recordatorios al docente y cupo global.",
-    },
   ];
+
+  const isMixedMode = settings?.default_capacity_mode === "mixed";
+  const modeTooltip = isMixedMode
+    ? `Modalidad Mixta: hasta ${settings?.default_mixed_capacity ?? 2} alumnos simultáneos de distintas materias por turno.`
+    : "Modalidad Estricta: 1 alumno por turno o alumnos del mismo grupo, materia y tema.";
+  const activeSubjectsCount = subjectsCountRes.count ?? 0;
 
   return (
     <>
@@ -412,19 +414,24 @@ async function AdminDashboardContent() {
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
               Panel docente
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Hola, {profile.first_name} {profile.last_name}. Modalidad global:{" "}
-              <span className="font-medium text-slate-900">
-                {settings?.default_capacity_mode === "mixed"
-                  ? `Mixta (hasta ${settings.default_mixed_capacity} alumnos)`
-                  : "Estricta (1 alumno o mismo grupo/materia/tema)"}
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <span>
+                Hola, {profile.first_name} {profile.last_name}.
               </span>
-              .
-            </p>
+              <span
+                title={modeTooltip}
+                className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-[#6EE7B7]" />
+                {isMixedMode
+                  ? `Modalidad: Mixta · máx. ${settings?.default_mixed_capacity ?? 2}`
+                  : "Modalidad: Estricta"}
+              </span>
+            </div>
           </div>
-          <p className="text-xs font-medium capitalize text-slate-500">
-            {formatIsoDateLong(todayIso)} · {subjectsCountRes.count ?? 0}{" "}
-            materias activas
+          <p className="text-xs font-medium text-slate-500">
+            <span className="capitalize">{formatIsoDateLong(todayIso)}</span> ·{" "}
+            {pluralize(activeSubjectsCount, "materia activa", "materias activas")}
           </p>
         </div>
 
@@ -440,13 +447,13 @@ async function AdminDashboardContent() {
               </p>
               <LuCalendarDays className="h-4 w-4 shrink-0 text-emerald-600 dark:text-[#6EE7B7]" />
             </div>
-            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
+            <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">
               {todaySessions.length}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
               {todaySessions.length === 0
                 ? "Sin sesiones pendientes hoy"
-                : `${todayConfirmedCount} confirmada(s) · ${todaySessions.length - todayConfirmedCount} sin confirmar`}
+                : `${pluralize(todayConfirmedCount, "confirmada", "confirmadas")} · ${todaySessions.length - todayConfirmedCount} sin confirmar`}
             </p>
           </Link>
 
@@ -456,16 +463,20 @@ async function AdminDashboardContent() {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
-                Disponibilidad (próx. 7 días)
+                Disponibilidad · próx. 7 días
               </p>
               <LuClock className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
             </div>
-            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
+            <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">
               {formatHoursCompact(upcomingTotalMinutes)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
-              {upcomingSlotCount} franjas de 30 min · {weekSessionsCount}{" "}
-              sesión(es) activa(s)
+              {pluralize(upcomingSlotCount, "franja", "franjas")} de 30 min ·{" "}
+              {pluralize(
+                weekSessionsCount,
+                "sesión activa",
+                "sesiones activas"
+              )}
             </p>
           </Link>
 
@@ -479,7 +490,7 @@ async function AdminDashboardContent() {
               </p>
               <LuCircleCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-[#6EE7B7]" />
             </div>
-            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
+            <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">
               {taughtMonthSessionsCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -497,7 +508,7 @@ async function AdminDashboardContent() {
               </p>
               <LuTrendingUp className="h-4 w-4 shrink-0 text-emerald-600 dark:text-[#6EE7B7]" />
             </div>
-            <p className="mt-1.5 truncate font-mono text-lg font-semibold text-emerald-700 sm:mt-2 sm:text-2xl dark:text-[#6EE7B7]">
+            <p className="mt-1.5 truncate font-mono text-lg font-semibold tabular-nums text-emerald-700 sm:mt-2 sm:text-2xl dark:text-[#6EE7B7]">
               {formatCurrency(monthlyIncome, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -515,13 +526,13 @@ async function AdminDashboardContent() {
               </p>
               <LuWallet className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             </div>
-            <p className="mt-1.5 truncate font-mono text-lg font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
+            <p className="mt-1.5 truncate font-mono text-lg font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">
               {formatCurrency(totalPendingDebt, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
               {debtors.length === 0
                 ? "Todos los alumnos al día"
-                : `En ${debtors.length} alumno(s) con saldo deudor`}
+                : `En ${pluralize(debtors.length, "alumno", "alumnos")} con saldo deudor`}
             </p>
           </Link>
 
@@ -535,13 +546,13 @@ async function AdminDashboardContent() {
               </p>
               <LuUsers className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
             </div>
-            <p className="mt-1.5 font-mono text-xl font-semibold text-slate-900 sm:mt-2 sm:text-2xl">
+            <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">
               {activeStudents.length}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
-              {approvedStudentsCount} habilitado(s)
+              {pluralize(approvedStudentsCount, "habilitado", "habilitados")}
               {pendingApprovalCount > 0
-                ? ` · ${pendingApprovalCount} pendiente(s)`
+                ? ` · ${pluralize(pendingApprovalCount, "pendiente", "pendientes")}`
                 : ""}
             </p>
           </Link>
@@ -569,8 +580,10 @@ async function AdminDashboardContent() {
               {pendingApprovalCount > 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-amber-200/70 border-l-amber-500 bg-amber-50/35 px-3.5 py-3 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/15 dark:text-amber-200">
                   <p>
-                    <strong>{pendingApprovalCount} alumno(s)</strong> esperando
-                    tu alta docente para reservar turnos online.
+                    <strong>
+                      {pluralize(pendingApprovalCount, "alumno", "alumnos")}
+                    </strong>{" "}
+                    esperando tu alta docente para reservar turnos online.
                   </p>
                   <Link
                     href="/admin/alumnos"
@@ -584,8 +597,14 @@ async function AdminDashboardContent() {
               {pastUnclosedSessions.length > 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-red-200/70 border-l-red-500 bg-red-50/40 px-3.5 py-3 text-xs text-red-900 dark:border-red-500/35 dark:bg-red-950/20 dark:text-red-200">
                   <p>
-                    <strong>{pastUnclosedSessions.length} clase(s)</strong> ya
-                    pasaron y todavía no fueron marcadas como{" "}
+                    <strong>
+                      {pluralize(
+                        pastUnclosedSessions.length,
+                        "clase",
+                        "clases"
+                      )}
+                    </strong>{" "}
+                    ya pasaron y todavía no fueron marcadas como{" "}
                     <em>Dictada</em> ni <em>No dictada</em>.
                   </p>
                   <Link
@@ -619,7 +638,7 @@ async function AdminDashboardContent() {
                         <span className="truncate text-slate-700">
                           {d.name}
                         </span>
-                        <span className="shrink-0 font-mono font-semibold text-amber-800 dark:text-amber-300">
+                        <span className="shrink-0 font-mono font-semibold tabular-nums text-amber-800 dark:text-amber-300">
                           {formatCurrency(d.balance, currency)}
                         </span>
                       </li>
@@ -631,28 +650,51 @@ async function AdminDashboardContent() {
           ) : null}
         </section>
 
-        {/* Accesos rápidos (filas finales centradas automáticamente) */}
-        <section className="mt-6 flex flex-wrap justify-center gap-3">
-          {cards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.href}
-                href={card.href}
-                className="group flex w-full items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/50 sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]"
-              >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-[#6EE7B7]">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    {card.title}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-600">{card.desc}</p>
-                </div>
-              </Link>
-            );
-          })}
+        {/* Accesos rápidos: grilla balanceada 3×2 + barra inferior de Configuración */}
+        <section className="mt-6 space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {primaryCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <Link
+                  key={card.href}
+                  href={card.href}
+                  className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-500/50"
+                >
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-[#6EE7B7]">
+                    <Icon className="h-4.5 w-4.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      {card.title}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-600">{card.desc}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          <Link
+            href="/admin/configuracion"
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 transition-colors hover:border-emerald-500/50"
+          >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-[#6EE7B7]">
+                <LuSettings className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Configuración y notificaciones
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Correos a alumnos, avisos y recordatorios al docente, modalidad
+                  global e historial de envíos.
+                </p>
+              </div>
+            </div>
+            <LuArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-700 dark:group-hover:text-[#6EE7B7]" />
+          </Link>
         </section>
       </main>
     </>
