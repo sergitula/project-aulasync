@@ -240,7 +240,7 @@ export function PricingManager({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
         <button
           type="button"
           onClick={() => {
@@ -502,55 +502,68 @@ export function PricingManager({
             Todavía no cargaste precios ni promociones.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <div
+            className={`grid gap-4 p-4 sm:p-6 ${
+              items.length > 1 ? "md:grid-cols-2" : "grid-cols-1"
+            }`}
+          >
             {items.map((item) => (
-              <li key={item.id} className="px-4 py-4 sm:px-6">
-                <div className="flex items-start justify-between gap-3 md:flex-wrap md:items-center md:gap-4">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
-                        {item.title}
-                      </span>
-                      <span className="font-mono text-sm font-semibold tabular-nums text-[#1E3A8A]">
-                        {formatCurrency(Number(item.price_amount), currency)}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">
+              <article
+                key={item.id}
+                className="flex flex-col rounded-xl border border-slate-200 bg-slate-50/40 p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {item.title}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700">
                         {TYPE_LABELS[item.item_type] ?? item.item_type}
                       </span>
                       {item.is_default_base_rate ? (
-                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-[#0F766E]">
+                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-medium text-[#0F766E]">
                           Tarifa base por hora
                         </span>
                       ) : null}
                       {item.is_active ? (
-                        <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:text-[#6EE7B7]">
+                        <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-[#6EE7B7]">
                           Visible
                         </span>
                       ) : (
-                        <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+                        <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
                           Oculta
                         </span>
                       )}
                     </div>
-                    {item.description || item.conditions ? (
-                      <div className="space-y-1.5 pt-0.5 text-xs text-slate-500">
-                        {item.description ? (
-                          <p className="whitespace-pre-line">{item.description}</p>
-                        ) : null}
-                        {item.conditions ? (
-                          <p className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1.5 whitespace-pre-line text-slate-600">
-                            <span className="font-semibold text-slate-700">
-                              Condiciones:
-                            </span>{" "}
-                            {item.conditions}
-                          </p>
-                        ) : null}
-                      </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-base font-bold tabular-nums text-[#1E3A8A]">
+                    {formatCurrency(Number(item.price_amount), currency)}
+                  </span>
+                </div>
+
+                {item.description || item.conditions ? (
+                  <div className="mt-3 space-y-2 text-xs text-slate-500">
+                    {item.description ? (
+                      <p className="whitespace-pre-line leading-relaxed">
+                        {item.description}
+                      </p>
+                    ) : null}
+                    {item.conditions ? (
+                      <p className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 whitespace-pre-line text-slate-600">
+                        <span className="font-semibold text-slate-700">
+                          Condiciones:
+                        </span>{" "}
+                        {item.conditions}
+                      </p>
                     ) : null}
                   </div>
+                ) : null}
 
+                {/* Barra de acciones al pie de la tarjeta */}
+                <div className="mt-auto pt-4">
                   {/* Acciones compactas en móvil (< md) */}
-                  <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 pt-3 md:hidden">
                     <button
                       type="button"
                       onClick={() =>
@@ -615,9 +628,9 @@ export function PricingManager({
                     />
                   </div>
 
-                  {/* Acciones en escritorio (>= md): edición/visibilidad a la izquierda, Eliminar separado a la derecha */}
-                  <div className="hidden flex-wrap items-center gap-2 md:flex">
-                    <div className="flex flex-wrap items-center gap-2">
+                  {/* Acciones en escritorio (>= md): izquierda gestión, derecha Eliminar */}
+                  <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 md:flex">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {!item.is_default_base_rate ? (
                         <form
                           action={async (fd) => {
@@ -628,9 +641,9 @@ export function PricingManager({
                           <input type="hidden" name="id" value={item.id} />
                           <button
                             type="submit"
-                            className="rounded-lg border border-teal-200 bg-teal-50/60 px-3 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-teal-50"
+                            className="rounded-lg border border-teal-200 bg-teal-50/60 px-2.5 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-teal-50"
                           >
-                            Usar como base/hora
+                            Base/hora
                           </button>
                         </form>
                       ) : null}
@@ -640,9 +653,9 @@ export function PricingManager({
                         onClick={() =>
                           setEditingId(editingId === item.id ? null : item.id)
                         }
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        Editar
+                        {editingId === item.id ? "Cerrar" : "Editar"}
                       </button>
 
                       <form
@@ -665,8 +678,8 @@ export function PricingManager({
                           type="submit"
                           className={
                             item.is_active
-                              ? "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
-                              : "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-400/50 hover:bg-emerald-50 hover:text-emerald-800"
+                              ? "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
+                              : "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-400/50 hover:bg-emerald-50 hover:text-emerald-800"
                           }
                         >
                           {item.is_active ? "Ocultar" : "Mostrar"}
@@ -674,15 +687,10 @@ export function PricingManager({
                       </form>
                     </div>
 
-                    <span
-                      className="mx-1 h-4 w-px bg-slate-200"
-                      aria-hidden="true"
-                    />
-
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteItem(item)}
-                      className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                      className="rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                     >
                       Eliminar
                     </button>
@@ -695,9 +703,9 @@ export function PricingManager({
                     onDone={() => setEditingId(null)}
                   />
                 ) : null}
-              </li>
+              </article>
             ))}
-          </ul>
+          </div>
         )}
       </section>
 

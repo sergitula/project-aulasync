@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useActionState,
   useEffect,
   useMemo,
@@ -617,8 +618,8 @@ export function ScheduleGridClient({
       onClick={() => setShiftFilter(value)}
       className={
         shiftFilter === value
-          ? "rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-sm font-medium text-white"
-          : "rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-semibold text-white sm:text-sm"
+          : "shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:text-sm"
       }
     >
       {label}
@@ -628,7 +629,7 @@ export function ScheduleGridClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="no-scrollbar inline-flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">
           {filterBtn("all", "Todos los turnos")}
           {filterBtn("morning", "Turno mañana")}
           {filterBtn("afternoon", "Turno tarde")}
@@ -840,7 +841,7 @@ export function ScheduleGridClient({
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
             <table
-              className={`w-full border-collapse text-left text-xs ${
+              className={`w-full border-separate border-spacing-0 text-left text-xs ${
                 tableDates.length <= 2
                   ? ""
                   : tableDates.length === 3
@@ -849,8 +850,8 @@ export function ScheduleGridClient({
               }`}
             >
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="sticky left-0 z-10 w-24 border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                <tr className="bg-slate-50">
+                  <th className="sticky left-0 z-10 w-24 border-b border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28 dark:text-slate-200">
                     Horario
                   </th>
                   {tableDates.map((dateIso) => {
@@ -858,7 +859,7 @@ export function ScheduleGridClient({
                     return (
                       <th
                         key={dateIso}
-                        className="px-2 py-3 text-center font-semibold text-slate-800"
+                        className="border-b border-slate-200 px-2 py-3 text-center font-semibold text-slate-800"
                       >
                         <div className="capitalize">{weekday}</div>
                         <div className="font-mono text-[11px] font-normal text-slate-500">
@@ -869,26 +870,31 @@ export function ScheduleGridClient({
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {tableRows.map((row, rowIdx) => {
                   const isAfternoon = timeToMinutes(row.start) >= 13 * 60;
                   const prevIsMorning =
                     rowIdx > 0 &&
                     timeToMinutes(tableRows[rowIdx - 1].start) < 13 * 60;
-                  const showShiftDivider = isAfternoon && prevIsMorning;
+                  const showShiftDivider =
+                    shiftFilter === "all" && isAfternoon && prevIsMorning;
 
                   return (
-                    <tr
-                      key={row.key}
-                      className={`hover:bg-slate-50/40 ${
-                        showShiftDivider
-                          ? "border-t-2 border-t-slate-300 dark:border-t-slate-600"
-                          : ""
-                      }`}
-                    >
-                      <td className="sticky left-0 z-10 whitespace-nowrap border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700 tabular-nums">
-                        {formatTimeShort(row.start)}–{formatTimeShort(row.end)}
-                      </td>
+                    <Fragment key={row.key}>
+                      {showShiftDivider ? (
+                        <tr className="bg-slate-50">
+                          <td
+                            colSpan={tableDates.length + 1}
+                            className="border-y border-slate-200 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                          >
+                            Turno tarde
+                          </td>
+                        </tr>
+                      ) : null}
+                      <tr className="hover:bg-slate-50/40">
+                        <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+                          {formatTimeShort(row.start)}–{formatTimeShort(row.end)}
+                        </td>
                     {tableDates.map((dateIso) => {
                       const cellSlot = (grouped[dateIso] ?? []).find(
                         (s) =>
@@ -899,7 +905,7 @@ export function ScheduleGridClient({
                         return (
                           <td
                             key={dateIso}
-                            className="px-2 py-2 text-center text-slate-300"
+                            className="border-b border-slate-100 px-2 py-2 text-center text-slate-300"
                           >
                             —
                           </td>
@@ -928,7 +934,10 @@ export function ScheduleGridClient({
 
                       if (cellSlot.is_blocked) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <span className="inline-block w-full rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700">
                               Bloqueado
                             </span>
@@ -959,7 +968,10 @@ export function ScheduleGridClient({
                             : null;
 
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <button
                               type="button"
                               onClick={() => {
@@ -992,7 +1004,10 @@ export function ScheduleGridClient({
 
                       if (!isBookable) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <span className="inline-block w-full rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-500">
                               Ocupado
                             </span>
@@ -1008,7 +1023,10 @@ export function ScheduleGridClient({
 
                       if (!isAuthenticated || !profileCompleted) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <Link
                               href={isAuthenticated ? "/onboarding" : "/login"}
                               className="inline-block w-full rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-teal-100"
@@ -1021,7 +1039,10 @@ export function ScheduleGridClient({
 
                       if (!canBook) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <span
                               title={
                                 isAdmin
@@ -1037,7 +1058,10 @@ export function ScheduleGridClient({
                       }
 
                       return (
-                        <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                        <td
+                          key={dateIso}
+                          className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                        >
                           <button
                             type="button"
                             onClick={() =>
@@ -1058,17 +1082,17 @@ export function ScheduleGridClient({
                         </td>
                       );
                     })}
-                  </tr>
+                      </tr>
+                    </Fragment>
                   );
                 })}
               </tbody>
             </table>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 text-[11px] text-slate-500">
               <span>
                 <strong className="font-mono text-slate-400">—</strong> Sin
                 franja publicada
               </span>
-              <span>Línea divisoria: separación entre turno Mañana y Tarde</span>
             </div>
           </div>
         </div>

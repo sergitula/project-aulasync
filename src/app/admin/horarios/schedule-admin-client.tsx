@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useActionState,
   useMemo,
   useState,
@@ -1198,7 +1199,7 @@ function AdminSlotCard({
               type="button"
               onClick={() => setConfirmDeleteEmptyOpen(true)}
               title="Eliminar turno vacío"
-              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              className="rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
             >
               Eliminar
             </button>
@@ -1211,7 +1212,7 @@ function AdminSlotCard({
                 setShowBlockForm(false);
                 setShowCapacityForm(false);
               }}
-              className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+              className="rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
             >
               Eliminar turno
             </button>
@@ -1932,30 +1933,35 @@ export function ScheduleAdminClient({
     id: "agenda" | "templates" | "notifications" | "settings",
     label: string,
     count: number
-  ) => (
-    <button
-      type="button"
-      onClick={() => setTab(id)}
-      className={
-        tab === id
-          ? "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white md:px-4 md:text-sm"
-          : "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 md:px-4 md:text-sm"
-      }
-    >
-      <span>{label}</span>
-      <CountBadge count={count} active={tab === id} />
-    </button>
-  );
+  ) => {
+    const active = tab === id;
+    return (
+      <button
+        type="button"
+        onClick={() => setTab(id)}
+        className={
+          active
+            ? "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white md:px-4 md:text-sm"
+            : "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 md:px-4 md:text-sm"
+        }
+      >
+        <span>{label}</span>
+        <CountBadge count={count} active={active} />
+      </button>
+    );
+  };
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
-        {tabButton("agenda", "Agenda de turnos", visibleSlots.length)}
-        {tabButton("templates", "Plantilla semanal", templates.length)}
+    <div className="space-y-5 md:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="no-scrollbar inline-flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">
+          {tabButton("agenda", "Agenda de turnos", visibleSlots.length)}
+          {tabButton("templates", "Plantilla semanal", templates.length)}
+        </div>
         <Link
           href="/admin/configuracion"
           title="Abrir Notificaciones y configuración"
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 md:ml-auto"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
         >
           <LuSettings className="h-3.5 w-3.5" />
           <span>Configuración</span>
@@ -1965,14 +1971,14 @@ export function ScheduleAdminClient({
       {/* TAB 1: AGENDA */}
       {tab === "agenda" ? (
         <div className="space-y-4 md:space-y-5">
-          {/* Botones de herramientas: 1 primario sólido + 1 secundario neutro */}
-          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2.5">
+          {/* Botones de herramientas centrados: 1 primario sólido + 1 secundario neutro */}
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-center md:gap-2.5">
             <button
               type="button"
               onClick={() =>
                 setOpenToolPanel((p) => (p === "single" ? "none" : "single"))
               }
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554] md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554] md:min-h-0 md:gap-2 md:px-4 md:py-2.5"
             >
               <LuPlus className="h-4 w-4 shrink-0" />
               <span className="truncate">Agregar franja</span>
@@ -1985,8 +1991,8 @@ export function ScheduleAdminClient({
               }
               className={
                 openToolPanel === "range"
-                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E3A8A] bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#1E3A8A] md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
-                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
+                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E3A8A] bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#1E3A8A] md:min-h-0 md:gap-2 md:px-4 md:py-2.5"
+                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:gap-2 md:px-4 md:py-2.5"
               }
             >
               <LuSlidersHorizontal className="h-4 w-4 shrink-0" />
@@ -2086,141 +2092,148 @@ export function ScheduleAdminClient({
                 </p>
               </div>
 
-              {/* Paso 1: Fechas y horarios con atajos agrupados */}
-              <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-2">
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-700">
-                      1. Fechas
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setRangeToDate(rangeDate)}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        1 día
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRangeToDate(addDaysIso(rangeDate, 6))}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        7 días
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRangeToDate(addDaysIso(rangeDate, 13))
-                        }
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        14 días
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600">
-                        Desde fecha
-                      </label>
-                      <input
-                        type="date"
-                        value={rangeDate}
-                        min={todayIso}
-                        onChange={(e) => {
-                          const next =
-                            e.target.value && e.target.value < todayIso
-                              ? todayIso
-                              : e.target.value;
-                          setRangeDate(next);
-                          if (next > rangeToDate) {
-                            setRangeToDate(next);
+              {/* Paso 1: Fechas y horarios con encabezado externo y divisor entre bloques */}
+              <div className="space-y-2.5">
+                <span className="block text-xs font-semibold text-slate-700">
+                  1. Definí el rango
+                </span>
+                <div className="grid divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                  <div className="space-y-2.5 pb-4 lg:pr-5 lg:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Fechas
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setRangeToDate(rangeDate)}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          1 día
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRangeToDate(addDaysIso(rangeDate, 6))
                           }
-                        }}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                      />
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          7 días
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRangeToDate(addDaysIso(rangeDate, 13))
+                          }
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          14 días
+                        </button>
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600">
-                        Hasta fecha
-                      </label>
-                      <input
-                        type="date"
-                        value={rangeToDate}
-                        min={rangeDate}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setRangeToDate(
-                            next && next < rangeDate ? rangeDate : next
-                          );
-                        }}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                      />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Desde fecha
+                        </label>
+                        <input
+                          type="date"
+                          value={rangeDate}
+                          min={todayIso}
+                          onChange={(e) => {
+                            const next =
+                              e.target.value && e.target.value < todayIso
+                                ? todayIso
+                                : e.target.value;
+                            setRangeDate(next);
+                            if (next > rangeToDate) {
+                              setRangeToDate(next);
+                            }
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Hasta fecha
+                        </label>
+                        <input
+                          type="date"
+                          value={rangeToDate}
+                          min={rangeDate}
+                          onChange={(e) => {
+                            const next = e.target.value;
+                            setRangeToDate(
+                              next && next < rangeDate ? rangeDate : next
+                            );
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-700">
-                      Horarios
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRangeStart("07:00");
-                          setRangeEnd("13:00");
-                        }}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        Mañana
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRangeStart("13:00");
-                          setRangeEnd("22:00");
-                        }}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        Tarde
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRangeStart("00:00");
-                          setRangeEnd("23:59");
-                        }}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        Todo el día
-                      </button>
+                  <div className="space-y-2.5 pt-4 lg:pt-0 lg:pl-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Horarios
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRangeStart("07:00");
+                            setRangeEnd("13:00");
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Mañana
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRangeStart("13:00");
+                            setRangeEnd("22:00");
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Tarde
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRangeStart("00:00");
+                            setRangeEnd("23:59");
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Todo el día
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600">
-                        Desde hora
-                      </label>
-                      <input
-                        type="time"
-                        value={rangeStart}
-                        onChange={(e) => setRangeStart(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600">
-                        Hasta hora
-                      </label>
-                      <input
-                        type="time"
-                        value={rangeEnd}
-                        onChange={(e) => setRangeEnd(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                      />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Desde hora
+                        </label>
+                        <input
+                          type="time"
+                          value={rangeStart}
+                          onChange={(e) => setRangeStart(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Hasta hora
+                        </label>
+                        <input
+                          type="time"
+                          value={rangeEnd}
+                          onChange={(e) => setRangeEnd(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2813,7 +2826,7 @@ export function ScheduleAdminClient({
 
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
                     <table
-                      className={`w-full border-collapse text-left text-xs ${
+                      className={`w-full border-separate border-spacing-0 text-left text-xs ${
                         tableDates.length <= 2
                           ? ""
                           : tableDates.length === 3
@@ -2822,8 +2835,8 @@ export function ScheduleAdminClient({
                       }`}
                     >
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50">
-                          <th className="sticky left-0 z-10 w-24 border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                        <tr className="bg-slate-50">
+                          <th className="sticky left-0 z-10 w-24 border-b border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28 dark:text-slate-200">
                             Horario
                           </th>
                           {tableDates.map((dateIso) => {
@@ -2832,7 +2845,7 @@ export function ScheduleAdminClient({
                             return (
                               <th
                                 key={dateIso}
-                                className="px-2 py-3 text-center font-semibold text-slate-800"
+                                className="border-b border-slate-200 px-2 py-3 text-center font-semibold text-slate-800"
                               >
                                 <div className="capitalize">{weekday}</div>
                                 <div className="font-mono text-[11px] font-normal text-slate-500">
@@ -2843,7 +2856,7 @@ export function ScheduleAdminClient({
                           })}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody>
                         {tableRows.map((row, rowIdx) => {
                           const isAfternoon =
                             timeToMinutes(row.start) >= 13 * 60;
@@ -2851,21 +2864,28 @@ export function ScheduleAdminClient({
                             rowIdx > 0 &&
                             timeToMinutes(tableRows[rowIdx - 1].start) <
                               13 * 60;
-                          const showShiftDivider = isAfternoon && prevIsMorning;
+                          const showShiftDivider =
+                            agendaShiftFilter === "all" &&
+                            isAfternoon &&
+                            prevIsMorning;
 
                           return (
-                            <tr
-                              key={row.key}
-                              className={`hover:bg-slate-50/40 ${
-                                showShiftDivider
-                                  ? "border-t-2 border-t-slate-300 dark:border-t-slate-600"
-                                  : ""
-                              }`}
-                            >
-                              <td className="sticky left-0 z-10 whitespace-nowrap border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700 tabular-nums">
-                                {formatTimeShort(row.start)}–
-                                {formatTimeShort(row.end)}
-                              </td>
+                            <Fragment key={row.key}>
+                              {showShiftDivider ? (
+                                <tr className="bg-slate-50">
+                                  <td
+                                    colSpan={tableDates.length + 1}
+                                    className="border-y border-slate-200 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                                  >
+                                    Turno tarde
+                                  </td>
+                                </tr>
+                              ) : null}
+                              <tr className="hover:bg-slate-50/40">
+                                <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+                                  {formatTimeShort(row.start)}–
+                                  {formatTimeShort(row.end)}
+                                </td>
                             {tableDates.map((dateIso) => {
                               const cellSlot = (groupedSlots[dateIso] ?? []).find(
                                 (s) =>
@@ -2877,7 +2897,7 @@ export function ScheduleAdminClient({
                                 return (
                                   <td
                                     key={dateIso}
-                                    className="px-2 py-2 text-center text-slate-300"
+                                    className="border-b border-slate-100 px-2 py-2 text-center text-slate-300"
                                   >
                                     —
                                   </td>
@@ -2970,7 +2990,7 @@ export function ScheduleAdminClient({
                               return (
                                 <td
                                   key={dateIso}
-                                  className="px-1.5 py-1.5 text-center align-top"
+                                  className="border-b border-slate-100 px-1.5 py-1.5 text-center align-top"
                                 >
                                   <button
                                     type="button"
@@ -2997,18 +3017,16 @@ export function ScheduleAdminClient({
                                 </td>
                               );
                             })}
-                          </tr>
+                              </tr>
+                            </Fragment>
                           );
                         })}
                       </tbody>
                     </table>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 text-[11px] text-slate-500">
                       <span>
                         <strong className="font-mono text-slate-400">—</strong>{" "}
                         Sin franja creada
-                      </span>
-                      <span>
-                        Línea divisoria: separación entre turno Mañana y Tarde
                       </span>
                     </div>
                   </div>

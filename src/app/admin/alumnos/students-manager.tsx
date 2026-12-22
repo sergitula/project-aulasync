@@ -72,7 +72,7 @@ function formatInactivityText(item: StudentWithActivity): {
   tone: "ok" | "warn" | "archived";
 } {
   if (!item.profile.is_active) {
-    return { label: "Dado de baja", tone: "archived" };
+    return { label: "Archivado", tone: "archived" };
   }
   const days = item.daysInactive;
   const durationText =
@@ -487,7 +487,7 @@ function StudentRow({
               },
               {
                 id: "archive",
-                label: "Dar de baja (archivar)",
+                label: "Archivar alumno",
                 description: "Conserva su historial y cuenta corriente",
                 icon: <LuArchive className="h-4 w-4" />,
                 variant: "danger",
@@ -585,7 +585,7 @@ function StudentRow({
                 setConfirmMode((m) => (m === "delete" ? null : "delete"));
                 setEditing(false);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
             >
               <LuTrash2 className="h-3.5 w-3.5" />
               <span>Eliminar</span>
@@ -601,7 +601,7 @@ function StudentRow({
               className="inline-flex items-center gap-1 rounded-lg border border-amber-300/70 bg-amber-50/40 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-400/35 dark:text-amber-300"
             >
               <LuArchive className="h-3.5 w-3.5" />
-              <span>Dar de baja</span>
+              <span>Archivar</span>
             </button>
           )}
         </div>
@@ -683,9 +683,9 @@ function StudentRow({
 
       <ConfirmModal
         open={confirmMode === "archive"}
-        title={`¿Dar de baja a ${fullName}?`}
+        title={`¿Archivar a ${fullName}?`}
         description="Como tiene historial de clases dictadas o pagos en Cuenta Corriente, se archivará en lugar de borrarse para no alterar tus ganancias ni los reportes Excel. Dejará de figurar en el padrón activo y en los selectores de agenda, pero podrás reactivarlo cuando quieras."
-        confirmLabel="Confirmar baja"
+        confirmLabel="Archivar alumno"
         variant="warning"
         isPending={isToggling}
         onCancel={() => setConfirmMode(null)}
@@ -795,13 +795,13 @@ export function StudentsManager({
 
   function pillCls(active: boolean) {
     return active
-      ? "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white"
-      : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
+      ? "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white"
+      : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900";
   }
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
@@ -994,7 +994,7 @@ export function StudentsManager({
             />
           </div>
 
-          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
+          <div className="no-scrollbar inline-flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1 md:flex-wrap md:overflow-visible">
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
@@ -1041,7 +1041,7 @@ export function StudentsManager({
               onClick={() => setStatusFilter("archived")}
               className={pillCls(statusFilter === "archived")}
             >
-              <span>Dados de baja</span>
+              <span>Archivados</span>
               <CountBadge
                 count={counts.archived}
                 active={statusFilter === "archived"}
