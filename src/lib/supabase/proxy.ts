@@ -65,6 +65,50 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   };
 
+  // Verificar modo mantenimiento en rutas de navegación (nunca bloquea /api/*, /auth/* ni /confirmacion/*)
+  const skipMaintenanceCheck =
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/confirmacion/");
+
+  if (!skipMaintenanceCheck) {
+    const { data: siteFlags } = await supabase
+      .from("app_settings")
+      .select("maintenance_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+
+    const maintenanceEnabled = Boolean(siteFlags?.maintenance_enabled);
+
+    if (maintenanceEnabled) {
+      if (pathname === "/mantenimiento") {
+        if (user) {
+          const { data: canAccess } = await supabase.rpc(
+            "can_access_during_maintenance"
+          );
+          if (canAccess) {
+            return redirectWithCookies("/");
+          }
+        }
+        return supabaseResponse;
+      }
+
+      if (pathname !== "/login") {
+        if (!user) {
+          return redirectWithCookies("/mantenimiento");
+        }
+        const { data: canAccess } = await supabase.rpc(
+          "can_access_during_maintenance"
+        );
+        if (!canAccess) {
+          return redirectWithCookies("/mantenimiento");
+        }
+      }
+    } else if (pathname === "/mantenimiento") {
+      return redirectWithCookies("/");
+    }
+  }
+
   if (!user) {
     if (isProtectedPath(pathname)) {
       return redirectWithCookies("/login");

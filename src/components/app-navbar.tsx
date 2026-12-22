@@ -1,5 +1,6 @@
 import { getCurrentSessionProfile } from "@/lib/auth/session";
 import { getAdminViewAsStudent } from "@/lib/auth/view-mode";
+import { createClient } from "@/lib/supabase/server";
 import { AppNavbarClient } from "./app-navbar-client";
 
 interface AppNavbarProps {
@@ -19,12 +20,28 @@ export async function AppNavbar({
   let canSwitchView = false;
   let viewingAsStudent = false;
   let effectiveRole: "guest" | "student" | "admin" = role;
+  let maintenanceEnabled = false;
+  let recessEnabled = false;
+  let recessReturnDate: string | null = null;
 
-  if (role !== "guest") {
-    const [{ user, profile }, viewAsStudent] = await Promise.all([
-      getCurrentSessionProfile(),
-      getAdminViewAsStudent(),
-    ]);
+  const supabasePublic = await createClient();
+  const [siteFlagsRes, sessionBundle] = await Promise.all([
+    supabasePublic
+      .from("app_settings")
+      .select("maintenance_enabled, recess_enabled, recess_return_date")
+      .eq("id", 1)
+      .maybeSingle(),
+    role !== "guest"
+      ? Promise.all([getCurrentSessionProfile(), getAdminViewAsStudent()])
+      : Promise.resolve(null),
+  ]);
+
+  maintenanceEnabled = Boolean(siteFlagsRes.data?.maintenance_enabled);
+  recessEnabled = Boolean(siteFlagsRes.data?.recess_enabled);
+  recessReturnDate = siteFlagsRes.data?.recess_return_date ?? null;
+
+  if (sessionBundle) {
+    const [{ user, profile }, viewAsStudent] = sessionBundle;
     if (user) {
       email = profile?.email ?? user.email ?? null;
       displayName =
@@ -56,6 +73,9 @@ export async function AppNavbar({
       avatarUrl={avatarUrl}
       canSwitchView={canSwitchView}
       viewingAsStudent={viewingAsStudent}
+      maintenanceEnabled={maintenanceEnabled}
+      recessEnabled={recessEnabled}
+      recessReturnDate={recessReturnDate}
     />
   );
 }

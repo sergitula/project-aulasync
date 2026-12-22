@@ -33,7 +33,9 @@ async function PublicScheduleContent({
 
   const { data: settings } = await supabase
     .from("app_settings")
-    .select("timezone")
+    .select(
+      "timezone, student_booking_enabled, recess_enabled, recess_return_date, recess_message, teacher_display_name, teacher_whatsapp"
+    )
     .eq("id", 1)
     .single();
 
@@ -150,6 +152,12 @@ async function PublicScheduleContent({
             studentCtx?.isParentMode ? studentCtx.targetStudent.id : undefined
           }
           myBookings={isAdminPreview ? [] : myBookings}
+          studentBookingEnabled={settings?.student_booking_enabled ?? true}
+          recessEnabled={Boolean(settings?.recess_enabled)}
+          recessReturnDate={settings?.recess_return_date ?? null}
+          recessMessage={settings?.recess_message ?? null}
+          teacherName={settings?.teacher_display_name ?? "Franco Tula"}
+          teacherWhatsapp={settings?.teacher_whatsapp ?? null}
         />
       </main>
     </>

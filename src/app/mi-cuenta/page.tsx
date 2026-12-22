@@ -4,19 +4,13 @@ import { connection } from "next/server";
 import { requireCompletedProfile } from "@/lib/auth/session";
 import { resolveEffectiveStudentContext } from "@/lib/auth/linked-students";
 import { formatCurrency } from "@/lib/format-currency";
+import { formatDateTime24h } from "@/lib/format-utils";
 import { AppNavbar } from "@/components/app-navbar";
 import { LinkedStudentBanner } from "@/components/linked-student-banner";
 import { PageLoadingState } from "@/components/page-loading-state";
 
 function formatDateTimeShort(isoTimestamp: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone,
-  }).format(new Date(isoTimestamp));
+  return formatDateTime24h(isoTimestamp, timeZone);
 }
 
 async function StudentLedgerContent({

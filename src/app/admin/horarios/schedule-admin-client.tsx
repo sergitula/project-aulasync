@@ -1,22 +1,23 @@
 "use client";
 
 import {
+  Fragment,
   useActionState,
   useMemo,
   useState,
   useSyncExternalStore,
   useTransition,
 } from "react";
-import Link from "next/link";
 import {
   LuBan,
   LuBell,
   LuCheck,
   LuChevronDown,
+  LuChevronLeft,
+  LuChevronRight,
   LuCircleX,
   LuFilter,
   LuPlus,
-  LuSettings,
   LuSlidersHorizontal,
   LuTrash2,
   LuUserMinus,
@@ -24,8 +25,10 @@ import {
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { CountBadge } from "@/components/count-badge";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
 import { ToggleChip } from "@/components/toggle-chip";
+import { formatIsoDateShort } from "@/lib/format-utils";
 import { withActionToast } from "@/lib/use-action-toast";
 import type { Database } from "@/types/database.types";
 import {
@@ -1166,7 +1169,7 @@ function AdminSlotCard({
                   setShowAddForm(false);
                   setShowCapacityForm(false);
                 }}
-                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                className="rounded-lg border border-amber-300/70 bg-amber-50/40 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-400/35 dark:text-amber-300"
               >
                 Bloquear
               </button>
@@ -1194,7 +1197,7 @@ function AdminSlotCard({
               type="button"
               onClick={() => setConfirmDeleteEmptyOpen(true)}
               title="Eliminar turno vacío"
-              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              className="rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
             >
               Eliminar
             </button>
@@ -1207,7 +1210,7 @@ function AdminSlotCard({
                 setShowBlockForm(false);
                 setShowCapacityForm(false);
               }}
-              className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+              className="rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
             >
               Eliminar turno
             </button>
@@ -1767,6 +1770,9 @@ export function ScheduleAdminClient({
   const [openToolPanel, setOpenToolPanel] = useState<
     "none" | "single" | "range"
   >("none");
+  const [rangeActionTab, setRangeActionTab] = useState<
+    "block" | "capacity" | "delete"
+  >("block");
   const [showTemplateCreator, setShowTemplateCreator] = useState(
     templates.length === 0
   );
@@ -1923,60 +1929,45 @@ export function ScheduleAdminClient({
 
   const tabButton = (
     id: "agenda" | "templates" | "notifications" | "settings",
-    label: string
-  ) => (
-    <button
-      type="button"
-      onClick={() => setTab(id)}
-      className={
-        tab === id
-          ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white md:px-4 md:text-sm"
-          : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 md:px-4 md:text-sm"
-      }
-    >
-      {label}
-    </button>
-  );
+    label: string,
+    count: number
+  ) => {
+    const active = tab === id;
+    return (
+      <button
+        type="button"
+        onClick={() => setTab(id)}
+        className={
+          active
+            ? "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white md:px-4 md:text-sm"
+            : "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 md:px-4 md:text-sm"
+        }
+      >
+        <span>{label}</span>
+        <CountBadge count={count} active={active} />
+      </button>
+    );
+  };
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
-        {tabButton("agenda", `Agenda de turnos (${visibleSlots.length})`)}
-        {tabButton("templates", `Plantilla semanal (${templates.length})`)}
-        <Link
-          href="/admin/configuracion"
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 md:ml-auto"
-        >
-          <LuSettings className="h-3.5 w-3.5" />
-          <span className="md:hidden">Configuración →</span>
-          <span className="hidden md:inline">Notificaciones y configuración →</span>
-        </Link>
-      </div>
+    <div className="space-y-5 md:space-y-6">
+      <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 md:flex-row md:items-center md:justify-between">
+        <div className="no-scrollbar inline-flex max-w-full flex-nowrap gap-1 self-start overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 md:self-auto">
+          {tabButton("agenda", "Agenda de turnos", visibleSlots.length)}
+          {tabButton("templates", "Plantilla semanal", templates.length)}
+        </div>
 
-      {/* TAB 1: AGENDA */}
-      {tab === "agenda" ? (
-        <div className="space-y-4 md:space-y-5">
-          {/* Botones desplegables compactos (colapsados por defecto para priorizar la agenda en móvil) */}
-          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2.5">
+        {tab === "agenda" ? (
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-2">
             <button
               type="button"
               onClick={() =>
                 setOpenToolPanel((p) => (p === "single" ? "none" : "single"))
               }
-              className={
-                openToolPanel === "single"
-                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3 py-2 text-xs font-semibold text-white shadow-xs md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
-                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5 dark:text-[#6EE7B7]"
-              }
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#172554] md:min-h-0 md:gap-2 md:px-4 md:py-2"
             >
               <LuPlus className="h-4 w-4 shrink-0" />
-              <span className="truncate md:hidden">Franja puntual</span>
-              <span className="hidden md:inline">Agregar franja puntual</span>
-              <LuChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-                  openToolPanel === "single" ? "rotate-180" : ""
-                }`}
-              />
+              <span className="truncate">Agregar franja</span>
             </button>
 
             <button
@@ -1986,22 +1977,20 @@ export function ScheduleAdminClient({
               }
               className={
                 openToolPanel === "range"
-                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3 py-2 text-xs font-semibold text-white shadow-xs md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
-                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:justify-start md:gap-2 md:px-4 md:py-2.5"
+                  ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#1E3A8A] bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#1E3A8A] md:min-h-0 md:gap-2 md:px-4 md:py-2"
+                  : "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:min-h-0 md:gap-2 md:px-4 md:py-2"
               }
             >
               <LuSlidersHorizontal className="h-4 w-4 shrink-0" />
-              <span className="truncate md:hidden">Por rango</span>
-              <span className="hidden md:inline">
-                Acciones por rango (bloquear / cupo / eliminar)
-              </span>
-              <LuChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-                  openToolPanel === "range" ? "rotate-180" : ""
-                }`}
-              />
+              <span className="truncate">Acciones por rango</span>
             </button>
           </div>
+        ) : null}
+      </div>
+
+      {/* TAB 1: AGENDA */}
+      {tab === "agenda" ? (
+        <div className="space-y-4 md:space-y-5">
 
           {openToolPanel === "single" ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
@@ -2051,9 +2040,14 @@ export function ScheduleAdminClient({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Turno (automático 24h)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-slate-600">
+                    Turno
+                  </label>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                    Automático
+                  </span>
+                </div>
                 <input
                   type="text"
                   disabled
@@ -2079,242 +2073,331 @@ export function ScheduleAdminClient({
           ) : null}
 
           {openToolPanel === "range" ? (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
-                  Acciones por rango (bloquear, cambiar cupo o eliminar)
+                  Acciones por rango
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Bloqueá varias horas, cambiá el cupo (Estricta / Mixta) de
-                  todo un rango o eliminá turnos vacíos creados por error.
+                  Definí primero el rango de fechas y horarios, y luego elegí la
+                  acción a aplicar.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRangeStart("07:00");
-                    setRangeEnd("13:00");
-                  }}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  Toda la mañana
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRangeStart("13:00");
-                    setRangeEnd("22:00");
-                  }}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  Toda la tarde
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRangeStart("00:00");
-                    setRangeEnd("23:59");
-                  }}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  Todo el día
-                </button>
-              </div>
-            </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Fecha desde
-                </label>
-                <input
-                  type="date"
-                  value={rangeDate}
-                  min={todayIso}
-                  onChange={(e) => {
-                    const next =
-                      e.target.value && e.target.value < todayIso
-                        ? todayIso
-                        : e.target.value;
-                    setRangeDate(next);
-                    if (next > rangeToDate) {
-                      setRangeToDate(next);
-                    }
-                  }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Fecha hasta (para eliminar)
-                </label>
-                <input
-                  type="date"
-                  value={rangeToDate}
-                  min={rangeDate}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setRangeToDate(next && next < rangeDate ? rangeDate : next);
-                  }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Desde hora
-                </label>
-                <input
-                  type="time"
-                  value={rangeStart}
-                  onChange={(e) => setRangeStart(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Hasta hora
-                </label>
-                <input
-                  type="time"
-                  value={rangeEnd}
-                  onChange={(e) => setRangeEnd(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Motivo bloqueo (opcional)
-                </label>
-                <input
-                  type="text"
-                  value={rangeReason}
-                  onChange={(e) => setRangeReason(e.target.value)}
-                  placeholder="Ej. Compromiso personal"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </div>
-            </div>
+              {/* Paso 1: Fechas y horarios con encabezado externo y divisor entre bloques */}
+              <div className="space-y-2.5">
+                <span className="block text-xs font-semibold text-slate-700">
+                  1. Definí el rango
+                </span>
+                <div className="grid divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                  <div className="space-y-2.5 pb-4 lg:pr-5 lg:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Fechas
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setRangeToDate(rangeDate)}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          1 día
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRangeToDate(addDaysIso(rangeDate, 6))
+                          }
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          7 días
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRangeToDate(addDaysIso(rangeDate, 13))
+                          }
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          14 días
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Desde fecha
+                        </label>
+                        <input
+                          type="date"
+                          value={rangeDate}
+                          min={todayIso}
+                          onChange={(e) => {
+                            const next =
+                              e.target.value && e.target.value < todayIso
+                                ? todayIso
+                                : e.target.value;
+                            setRangeDate(next);
+                            if (next > rangeToDate) {
+                              setRangeToDate(next);
+                            }
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Hasta fecha
+                        </label>
+                        <input
+                          type="date"
+                          value={rangeToDate}
+                          min={rangeDate}
+                          onChange={(e) => {
+                            const next = e.target.value;
+                            setRangeToDate(
+                              next && next < rangeDate ? rangeDate : next
+                            );
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-500">Atajos de rango de fechas:</span>
-              <button
-                type="button"
-                onClick={() => setRangeToDate(rangeDate)}
-                className="rounded border border-slate-200 px-2 py-0.5 text-slate-700 hover:bg-slate-50"
-              >
-                Solo 1 día
-              </button>
-              <button
-                type="button"
-                onClick={() => setRangeToDate(addDaysIso(rangeDate, 6))}
-                className="rounded border border-slate-200 px-2 py-0.5 text-slate-700 hover:bg-slate-50"
-              >
-                7 días
-              </button>
-              <button
-                type="button"
-                onClick={() => setRangeToDate(addDaysIso(rangeDate, 13))}
-                className="rounded border border-slate-200 px-2 py-0.5 text-slate-700 hover:bg-slate-50"
-              >
-                14 días
-              </button>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <form action={rangeBlockAction}>
-                <input type="hidden" name="slot_date" value={rangeDate} />
-                <input type="hidden" name="start_time" value={rangeStart} />
-                <input type="hidden" name="end_time" value={rangeEnd} />
-                <input
-                  type="hidden"
-                  name="blocked_reason"
-                  value={rangeReason}
-                />
-                <button
-                  type="submit"
-                  disabled={isBlockingRange}
-                  className="rounded-lg bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
-                >
-                  {isBlockingRange
-                    ? "Bloqueando rango..."
-                    : "Bloquear rango (fecha desde)"}
-                </button>
-              </form>
-
-              <form action={rangeDelAction}>
-                <input type="hidden" name="from_date" value={rangeDate} />
-                <input type="hidden" name="to_date" value={rangeToDate} />
-                <input type="hidden" name="start_time" value={rangeStart} />
-                <input type="hidden" name="end_time" value={rangeEnd} />
-                <button
-                  type="submit"
-                  disabled={isDeletingRange}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  {isDeletingRange
-                    ? "Eliminando..."
-                    : "Eliminar turnos vacíos del rango"}
-                </button>
-              </form>
-            </div>
-
-            <form
-              action={rangeCapAction}
-              className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
-            >
-              <input type="hidden" name="from_date" value={rangeDate} />
-              <input type="hidden" name="to_date" value={rangeToDate} />
-              <input type="hidden" name="start_time" value={rangeStart} />
-              <input type="hidden" name="end_time" value={rangeEnd} />
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Cambiar cupo del rango ({rangeDate} a {rangeToDate})
-                </label>
-                <select
-                  name="capacity_mode"
-                  value={rangeCapMode}
-                  onChange={(e) =>
-                    setRangeCapMode(
-                      e.target.value === "strict"
-                        ? "strict"
-                        : e.target.value === "mixed"
-                          ? "mixed"
-                          : ""
-                    )
-                  }
-                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
-                >
-                  <option value="">Heredar configuración global</option>
-                  <option value="strict">Modalidad Estricta</option>
-                  <option value="mixed">Modalidad Mixta configurable</option>
-                </select>
-              </div>
-              {rangeCapMode === "mixed" ? (
-                <div>
-                  <label className="block text-xs font-medium text-slate-600">
-                    Cupo máx.
-                  </label>
-                  <input
-                    name="max_mixed_capacity"
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={rangeCapMax}
-                    onChange={(e) => setRangeCapMax(Number(e.target.value))}
-                    className="mt-1 w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                  />
+                  <div className="space-y-2.5 pt-4 lg:pt-0 lg:pl-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Horarios
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRangeStart("07:00");
+                            setRangeEnd("13:00");
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Mañana
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRangeStart("13:00");
+                            setRangeEnd("22:00");
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Tarde
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRangeStart("00:00");
+                            setRangeEnd("23:59");
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Todo el día
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Desde hora
+                        </label>
+                        <input
+                          type="time"
+                          value={rangeStart}
+                          onChange={(e) => setRangeStart(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Hasta hora
+                        </label>
+                        <input
+                          type="time"
+                          value={rangeEnd}
+                          onChange={(e) => setRangeEnd(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              ) : null}
-              <button
-                type="submit"
-                disabled={isUpdatingRangeCap}
-                className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-medium text-white hover:bg-[#172554] disabled:opacity-60"
-              >
-                {isUpdatingRangeCap ? "Aplicando..." : "Aplicar cupo al rango"}
-              </button>
-            </form>
+              </div>
+
+              {/* Paso 2: Acción con 3 pestañas claras */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700">
+                    2. Elegí la acción
+                  </span>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setRangeActionTab("block")}
+                      className={
+                        rangeActionTab === "block"
+                          ? "rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white dark:bg-amber-500 dark:text-[#11161F]"
+                          : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      Bloquear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRangeActionTab("capacity")}
+                      className={
+                        rangeActionTab === "capacity"
+                          ? "rounded-md bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white"
+                          : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      Cambiar cupo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRangeActionTab("delete")}
+                      className={
+                        rangeActionTab === "delete"
+                          ? "rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+                          : "rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      Eliminar vacíos
+                    </button>
+                  </div>
+                </div>
+
+                {rangeActionTab === "block" ? (
+                  <form
+                    action={rangeBlockAction}
+                    className="flex flex-col gap-3 rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 sm:flex-row sm:items-end"
+                  >
+                    <input type="hidden" name="slot_date" value={rangeDate} />
+                    <input type="hidden" name="start_time" value={rangeStart} />
+                    <input type="hidden" name="end_time" value={rangeEnd} />
+                    <div className="min-w-0 flex-1">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Motivo del bloqueo · {formatIsoDateShort(rangeDate)} (
+                        {rangeStart}–{rangeEnd})
+                      </label>
+                      <input
+                        name="blocked_reason"
+                        type="text"
+                        value={rangeReason}
+                        onChange={(e) => setRangeReason(e.target.value)}
+                        placeholder="Motivo opcional"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isBlockingRange}
+                      className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60 dark:bg-amber-500 dark:text-[#11161F] dark:hover:bg-amber-400"
+                    >
+                      {isBlockingRange
+                        ? "Bloqueando..."
+                        : `Bloquear ${formatIsoDateShort(rangeDate)}`}
+                    </button>
+                  </form>
+                ) : rangeActionTab === "capacity" ? (
+                  <form
+                    action={rangeCapAction}
+                    className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                  >
+                    <input type="hidden" name="from_date" value={rangeDate} />
+                    <input type="hidden" name="to_date" value={rangeToDate} />
+                    <input type="hidden" name="start_time" value={rangeStart} />
+                    <input type="hidden" name="end_time" value={rangeEnd} />
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600">
+                        Modalidad del {formatIsoDateShort(rangeDate)} al{" "}
+                        {formatIsoDateShort(rangeToDate)}
+                      </label>
+                      <select
+                        name="capacity_mode"
+                        value={rangeCapMode}
+                        onChange={(e) =>
+                          setRangeCapMode(
+                            e.target.value === "strict"
+                              ? "strict"
+                              : e.target.value === "mixed"
+                                ? "mixed"
+                                : ""
+                          )
+                        }
+                        className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                      >
+                        <option value="">Heredar configuración global</option>
+                        <option value="strict">Estricta</option>
+                        <option value="mixed">Mixta</option>
+                      </select>
+                    </div>
+                    {rangeCapMode === "mixed" ? (
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600">
+                          Cupo máximo
+                        </label>
+                        <input
+                          name="max_mixed_capacity"
+                          type="number"
+                          min={2}
+                          max={20}
+                          value={rangeCapMax}
+                          onChange={(e) =>
+                            setRangeCapMax(Number(e.target.value))
+                          }
+                          className="mt-1 w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900"
+                        />
+                      </div>
+                    ) : null}
+                    <button
+                      type="submit"
+                      disabled={isUpdatingRangeCap}
+                      className="rounded-lg bg-[#1E3A8A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#172554] disabled:opacity-60"
+                    >
+                      {isUpdatingRangeCap
+                        ? "Aplicando..."
+                        : "Aplicar cupo al rango"}
+                    </button>
+                  </form>
+                ) : (
+                  <form
+                    action={rangeDelAction}
+                    className="flex flex-col gap-3 rounded-xl border border-red-200/80 bg-red-50/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <input type="hidden" name="from_date" value={rangeDate} />
+                    <input type="hidden" name="to_date" value={rangeToDate} />
+                    <input type="hidden" name="start_time" value={rangeStart} />
+                    <input type="hidden" name="end_time" value={rangeEnd} />
+                    <p className="text-xs text-red-900">
+                      Se eliminarán únicamente las franjas{" "}
+                      <strong>sin reservas activas ni clases dictadas</strong>{" "}
+                      entre el <strong>{formatIsoDateShort(rangeDate)}</strong>{" "}
+                      y el <strong>{formatIsoDateShort(rangeToDate)}</strong> de{" "}
+                      <span className="font-mono">
+                        {rangeStart}–{rangeEnd}
+                      </span>
+                      .
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={isDeletingRange}
+                      className="shrink-0 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                    >
+                      {isDeletingRange
+                        ? "Eliminando..."
+                        : "Eliminar turnos vacíos"}
+                    </button>
+                  </form>
+                )}
+              </div>
             </section>
           ) : null}
 
@@ -2463,53 +2546,63 @@ export function ScheduleAdminClient({
                 </div>
               ) : null}
 
-              {/* Barra completa de escritorio (>= md) intacta */}
-              <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                    {(
-                      [
-                        { id: "all", label: "Todos" },
-                        { id: "morning", label: "Mañana" },
-                        { id: "afternoon", label: "Tarde" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setAgendaShiftFilter(opt.id)}
-                        className={
-                          agendaShiftFilter === opt.id
-                            ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
-                            : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                        }
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+              {/* Barra completa de escritorio (>= md) dentro de un recuadro contenedor */}
+              <div className="hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs md:flex">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      Turno:
+                    </span>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                      {(
+                        [
+                          { id: "all", label: "Todos" },
+                          { id: "morning", label: "Mañana" },
+                          { id: "afternoon", label: "Tarde" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAgendaShiftFilter(opt.id)}
+                          className={
+                            agendaShiftFilter === opt.id
+                              ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white"
+                              : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                    {(
-                      [
-                        { id: "all", label: "Todos" },
-                        { id: "with_bookings", label: "Con reservas" },
-                        { id: "without_bookings", label: "Sin reservas" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setAgendaOccupancyFilter(opt.id)}
-                        className={
-                          agendaOccupancyFilter === opt.id
-                            ? "rounded-md bg-[#0F766E] px-2.5 py-1 text-xs font-medium text-white"
-                            : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                        }
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      Estado:
+                    </span>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                      {(
+                        [
+                          { id: "all", label: "Todos" },
+                          { id: "with_bookings", label: "Con reservas" },
+                          { id: "without_bookings", label: "Sin reservas" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAgendaOccupancyFilter(opt.id)}
+                          className={
+                            agendaOccupancyFilter === opt.id
+                              ? "rounded-md bg-[#0F766E] px-2.5 py-1 text-xs font-medium text-white"
+                              : "rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {hiddenPastCount > 0 || showPastSlots ? (
@@ -2518,37 +2611,44 @@ export function ScheduleAdminClient({
                       checked={showPastSlots}
                       onChange={(e) => setShowPastSlots(e.target.checked)}
                     >
-                      Mostrar turnos pasados
-                      {hiddenPastCount > 0 && !showPastSlots
-                        ? ` (${hiddenPastCount} ocultos)`
-                        : ""}
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>Turnos pasados</span>
+                        {hiddenPastCount > 0 && !showPastSlots ? (
+                          <CountBadge count={hiddenPastCount} />
+                        ) : null}
+                      </span>
                     </ToggleChip>
                   ) : null}
                 </div>
 
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setAgendaView("list")}
-                    className={
-                      agendaView === "list"
-                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
-                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                    }
-                  >
-                    Vista Lista
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAgendaView("table")}
-                    className={
-                      agendaView === "table"
-                        ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
-                        : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                    }
-                  >
-                    Vista Tabla
-                  </button>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Vista:
+                  </span>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setAgendaView("list")}
+                      className={
+                        agendaView === "list"
+                          ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                          : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      Lista
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAgendaView("table")}
+                      className={
+                        agendaView === "table"
+                          ? "rounded-md bg-[#1E3A8A] px-3 py-1 text-xs font-medium text-white"
+                          : "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                      }
+                    >
+                      Tabla
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2652,21 +2752,38 @@ export function ScheduleAdminClient({
                     </div>
 
                     {totalWeekPages > 1 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {Array.from({ length: totalWeekPages }).map((_, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => setAgendaWeekPage(idx)}
-                            className={
-                              safeWeekPage === idx
-                                ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
-                                : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                            }
-                          >
-                            Semana {idx + 1}
-                          </button>
-                        ))}
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={safeWeekPage === 0}
+                          onClick={() =>
+                            setAgendaWeekPage((p) => Math.max(0, p - 1))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <LuChevronLeft className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">
+                            Semana anterior
+                          </span>
+                        </button>
+                        <span className="px-1.5 font-mono text-[11px] font-medium text-slate-500 tabular-nums">
+                          {safeWeekPage + 1} / {totalWeekPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safeWeekPage + 1 >= totalWeekPages}
+                          onClick={() =>
+                            setAgendaWeekPage((p) =>
+                              p + 1 < totalWeekPages ? p + 1 : p
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <span className="hidden sm:inline">
+                            Semana siguiente
+                          </span>
+                          <LuChevronRight className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     ) : null}
                   </div>
@@ -2701,7 +2818,7 @@ export function ScheduleAdminClient({
 
                   <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
                     <table
-                      className={`w-full border-collapse text-left text-xs ${
+                      className={`w-full border-separate border-spacing-0 text-left text-xs ${
                         tableDates.length <= 2
                           ? ""
                           : tableDates.length === 3
@@ -2710,8 +2827,8 @@ export function ScheduleAdminClient({
                       }`}
                     >
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50">
-                          <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                        <tr className="bg-slate-50">
+                          <th className="sticky left-0 z-10 w-24 border-b border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28 dark:text-slate-200">
                             Horario
                           </th>
                           {tableDates.map((dateIso) => {
@@ -2720,7 +2837,7 @@ export function ScheduleAdminClient({
                             return (
                               <th
                                 key={dateIso}
-                                className="px-2 py-3 text-center font-semibold text-slate-800"
+                                className="border-b border-slate-200 px-2 py-3 text-center font-semibold text-slate-800"
                               >
                                 <div className="capitalize">{weekday}</div>
                                 <div className="font-mono text-[11px] font-normal text-slate-500">
@@ -2731,13 +2848,36 @@ export function ScheduleAdminClient({
                           })}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {tableRows.map((row) => (
-                          <tr key={row.key} className="hover:bg-slate-50/40">
-                            <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700">
-                              {formatTimeShort(row.start)}–
-                              {formatTimeShort(row.end)}
-                            </td>
+                      <tbody>
+                        {tableRows.map((row, rowIdx) => {
+                          const isAfternoon =
+                            timeToMinutes(row.start) >= 13 * 60;
+                          const prevIsMorning =
+                            rowIdx > 0 &&
+                            timeToMinutes(tableRows[rowIdx - 1].start) <
+                              13 * 60;
+                          const showShiftDivider =
+                            agendaShiftFilter === "all" &&
+                            isAfternoon &&
+                            prevIsMorning;
+
+                          return (
+                            <Fragment key={row.key}>
+                              {showShiftDivider ? (
+                                <tr className="bg-slate-50">
+                                  <td
+                                    colSpan={tableDates.length + 1}
+                                    className="border-y border-slate-200 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                                  >
+                                    Turno tarde
+                                  </td>
+                                </tr>
+                              ) : null}
+                              <tr className="hover:bg-slate-50/40">
+                                <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+                                  {formatTimeShort(row.start)}–
+                                  {formatTimeShort(row.end)}
+                                </td>
                             {tableDates.map((dateIso) => {
                               const cellSlot = (groupedSlots[dateIso] ?? []).find(
                                 (s) =>
@@ -2749,7 +2889,7 @@ export function ScheduleAdminClient({
                                 return (
                                   <td
                                     key={dateIso}
-                                    className="px-2 py-2 text-center text-slate-300"
+                                    className="border-b border-slate-100 px-2 py-2 text-center text-slate-300"
                                   >
                                     —
                                   </td>
@@ -2842,7 +2982,7 @@ export function ScheduleAdminClient({
                               return (
                                 <td
                                   key={dateIso}
-                                  className="px-1.5 py-1.5 text-center align-top"
+                                  className="border-b border-slate-100 px-1.5 py-1.5 text-center align-top"
                                 >
                                   <button
                                     type="button"
@@ -2869,10 +3009,18 @@ export function ScheduleAdminClient({
                                 </td>
                               );
                             })}
-                          </tr>
-                        ))}
+                              </tr>
+                            </Fragment>
+                          );
+                        })}
                       </tbody>
                     </table>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 text-[11px] text-slate-500">
+                      <span>
+                        <strong className="font-mono text-slate-400">—</strong>{" "}
+                        Sin franja creada
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : (

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
+import { createServiceRoleClient } from "@/lib/supabase/service";
 import { validateProfileInput } from "@/lib/validations/profile";
 
 export interface StudentActionState {
@@ -186,7 +187,7 @@ export async function toggleStudentActiveByAdmin(
   return {
     success: nextActive
       ? "Alumno reactivado correctamente."
-      : "Alumno dado de baja. Su historial contable y reportes se mantienen intactos.",
+      : "Alumno archivado. Su historial contable y reportes se mantienen intactos.",
   };
 }
 
@@ -201,12 +202,30 @@ export async function deleteStudentByAdmin(
     return { error: "No se identificó el alumno a eliminar." };
   }
 
+  // Leer auth_user_id antes de borrar el perfil para limpiar también auth.users si existía cuenta Google
+  const { data: targetProfile } = await supabase
+    .from("profiles")
+    .select("auth_user_id, role")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await supabase.rpc("admin_delete_student", {
     p_student_id: id,
   });
 
   if (error) {
     return { error: error.message };
+  }
+
+  if (targetProfile?.auth_user_id && targetProfile.role === "student") {
+    try {
+      const serviceClient = createServiceRoleClient();
+      if (serviceClient) {
+        await serviceClient.auth.admin.deleteUser(targetProfile.auth_user_id);
+      }
+    } catch {
+      // El perfil ya se borró; completeOnboarding también recrea el perfil si reingresa
+    }
   }
 
   revalidatePath("/admin/alumnos");

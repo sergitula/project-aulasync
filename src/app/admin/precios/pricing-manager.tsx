@@ -3,7 +3,6 @@
 import { startTransition, useActionState, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
-  LuChevronDown,
   LuEye,
   LuEyeOff,
   LuPhone,
@@ -13,6 +12,7 @@ import {
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { CountBadge } from "@/components/count-badge";
 import { FieldError } from "@/components/field-error";
 import { MobileActionSheet } from "@/components/mobile-action-sheet";
 import { ToggleChip } from "@/components/toggle-chip";
@@ -239,49 +239,49 @@ export function PricingManager({
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            setShowCreateForm((v) => !v);
-            setShowContactForm(false);
-          }}
-          className={
-            showCreateForm
-              ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-              : "inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-[#6EE7B7]"
-          }
-        >
-          <LuPlus className="h-4 w-4" />
-          <span>Publicar nueva tarifa o promoción</span>
-          <LuChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${
-              showCreateForm ? "rotate-180" : ""
-            }`}
-          />
-        </button>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Precios y promociones
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Definí las tarifas visibles en la cartelera pública y cuál es la
+            tarifa base por hora sugerida al marcar clases dictadas.
+          </p>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setShowContactForm((v) => !v);
-            setShowCreateForm(false);
-          }}
-          className={
-            showContactForm
-              ? "inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-semibold text-white shadow-xs"
-              : "inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-          }
-        >
-          <LuPhone className="h-3.5 w-3.5" />
-          <span>Contacto del docente</span>
-          <LuChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${
-              showContactForm ? "rotate-180" : ""
-            }`}
-          />
-        </button>
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateForm((v) => !v);
+              setShowContactForm(false);
+            }}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0D5F59] sm:flex-none"
+          >
+            <LuPlus className="h-4 w-4" />
+            <span>
+              {showCreateForm ? "Cerrar nueva tarifa" : "Nueva tarifa"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowContactForm((v) => !v);
+              setShowCreateForm(false);
+            }}
+            className={
+              showContactForm
+                ? "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/12 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition-colors sm:flex-none dark:text-[#6EE7B7]"
+                : "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:flex-none"
+            }
+          >
+            <LuPhone className="h-3.5 w-3.5" />
+            <span>Contacto del docente</span>
+          </button>
+        </div>
       </div>
 
       {showContactForm ? (
@@ -365,9 +365,10 @@ export function PricingManager({
             Publicar nueva tarifa o promoción
           </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Los ítems activos se muestran en la cartelera pública `/precios`. La
-          tarifa marcada como <strong>Tarifa base por hora</strong> se sugiere
-          automáticamente al marcar una clase como &quot;Dictada&quot;.
+          Los ítems activos se muestran en la cartelera pública{" "}
+          <code>/precios</code>. La tarifa marcada como{" "}
+          <strong>Tarifa base por hora</strong> se sugiere automáticamente al
+          marcar una clase como &quot;Dictada&quot;.
         </p>
 
         <form
@@ -504,8 +505,9 @@ export function PricingManager({
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="border-b border-slate-200 px-6 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Cartelera actual ({items.length})
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <span>Cartelera actual</span>
+            <CountBadge count={items.length} />
           </h2>
         </div>
 
@@ -514,48 +516,68 @@ export function PricingManager({
             Todavía no cargaste precios ni promociones.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <div
+            className={`grid gap-4 p-4 sm:p-6 ${
+              items.length > 1 ? "md:grid-cols-2" : "grid-cols-1"
+            }`}
+          >
             {items.map((item) => (
-              <li key={item.id} className="px-4 py-4 sm:px-6">
-                <div className="flex items-start justify-between gap-3 md:flex-wrap md:items-center md:gap-4">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
-                        {item.title}
-                      </span>
-                      <span className="font-mono text-sm font-semibold text-[#1E3A8A]">
-                        {formatCurrency(Number(item.price_amount), currency)}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">
+              <article
+                key={item.id}
+                className="flex flex-col rounded-xl border border-slate-200 bg-slate-50/40 p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {item.title}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700">
                         {TYPE_LABELS[item.item_type] ?? item.item_type}
                       </span>
                       {item.is_default_base_rate ? (
-                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-[#0F766E]">
+                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-medium text-[#0F766E]">
                           Tarifa base por hora
                         </span>
                       ) : null}
-                      {!item.is_active ? (
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                      {item.is_active ? (
+                        <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-[#6EE7B7]">
+                          Visible
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
                           Oculta
                         </span>
-                      ) : null}
+                      )}
                     </div>
-                    {item.description || item.conditions ? (
-                      <div className="space-y-1 text-xs text-slate-500">
-                        {item.description ? (
-                          <p className="whitespace-pre-line">{item.description}</p>
-                        ) : null}
-                        {item.conditions ? (
-                          <p className="whitespace-pre-line text-slate-400">
-                            {item.conditions}
-                          </p>
-                        ) : null}
-                      </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-base font-bold tabular-nums text-[#1E3A8A]">
+                    {formatCurrency(Number(item.price_amount), currency)}
+                  </span>
+                </div>
+
+                {item.description || item.conditions ? (
+                  <div className="mt-3 space-y-2 text-xs text-slate-500">
+                    {item.description ? (
+                      <p className="whitespace-pre-line leading-relaxed">
+                        {item.description}
+                      </p>
+                    ) : null}
+                    {item.conditions ? (
+                      <p className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 whitespace-pre-line text-slate-600">
+                        <span className="font-semibold text-slate-700">
+                          Condiciones:
+                        </span>{" "}
+                        {item.conditions}
+                      </p>
                     ) : null}
                   </div>
+                ) : null}
 
+                {/* Barra de acciones al pie de la tarjeta */}
+                <div className="mt-auto pt-4">
                   {/* Acciones compactas en móvil (< md) */}
-                  <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 pt-3 md:hidden">
                     <button
                       type="button"
                       onClick={() =>
@@ -620,63 +642,69 @@ export function PricingManager({
                     />
                   </div>
 
-                  {/* Acciones en escritorio (>= md) intactas */}
-                  <div className="hidden flex-wrap items-center gap-2 md:flex">
-                    {!item.is_default_base_rate ? (
+                  {/* Acciones en escritorio (>= md): izquierda gestión, derecha Eliminar */}
+                  <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 md:flex">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!item.is_default_base_rate ? (
+                        <form
+                          action={async (fd) => {
+                            await setDefaultBaseRateAction(fd);
+                            toast.success("Tarifa base actualizada");
+                          }}
+                        >
+                          <input type="hidden" name="id" value={item.id} />
+                          <button
+                            type="submit"
+                            className="rounded-lg border border-teal-200 bg-teal-50/60 px-2.5 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-teal-50"
+                          >
+                            Base/hora
+                          </button>
+                        </form>
+                      ) : null}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingId(editingId === item.id ? null : item.id)
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        {editingId === item.id ? "Cerrar" : "Editar"}
+                      </button>
+
                       <form
                         action={async (fd) => {
-                          await setDefaultBaseRateAction(fd);
-                          toast.success("Tarifa base actualizada");
+                          await togglePricingItemActiveAction(fd);
+                          toast.success(
+                            item.is_active
+                              ? "Tarifa ocultada"
+                              : "Tarifa visible nuevamente"
+                          );
                         }}
                       >
                         <input type="hidden" name="id" value={item.id} />
+                        <input
+                          type="hidden"
+                          name="next_active"
+                          value={String(!item.is_active)}
+                        />
                         <button
                           type="submit"
-                          className="rounded-lg border border-teal-200 bg-teal-50/60 px-3 py-1.5 text-xs font-medium text-[#0F766E] hover:bg-teal-50"
+                          className={
+                            item.is_active
+                              ? "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/10 dark:hover:text-amber-300"
+                              : "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-400/50 hover:bg-emerald-50 hover:text-emerald-800"
+                          }
                         >
-                          Usar como base/hora
+                          {item.is_active ? "Ocultar" : "Mostrar"}
                         </button>
                       </form>
-                    ) : null}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditingId(editingId === item.id ? null : item.id)
-                      }
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      Editar
-                    </button>
-
-                    <form
-                      action={async (fd) => {
-                        await togglePricingItemActiveAction(fd);
-                        toast.success(
-                          item.is_active
-                            ? "Tarifa ocultada"
-                            : "Tarifa visible nuevamente"
-                        );
-                      }}
-                    >
-                      <input type="hidden" name="id" value={item.id} />
-                      <input
-                        type="hidden"
-                        name="next_active"
-                        value={String(!item.is_active)}
-                      />
-                      <button
-                        type="submit"
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        {item.is_active ? "Ocultar" : "Mostrar"}
-                      </button>
-                    </form>
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteItem(item)}
-                      className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                      className="rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                     >
                       Eliminar
                     </button>
@@ -689,9 +717,9 @@ export function PricingManager({
                     onDone={() => setEditingId(null)}
                   />
                 ) : null}
-              </li>
+              </article>
             ))}
-          </ul>
+          </div>
         )}
       </section>
 

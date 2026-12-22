@@ -3,11 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { LuArrowRight } from "react-icons/lu";
+import { CountBadge } from "@/components/count-badge";
 import {
   formatDurationMinutes,
   formatIsoDateLong,
   formatTimeShort,
 } from "@/lib/date-utils";
+import { pluralize } from "@/lib/format-utils";
 import { classifyUpcomingSessionUrgency } from "@/lib/session-urgency";
 import { UpcomingSessionNotifyButton } from "./upcoming-session-notify-button";
 
@@ -85,22 +87,24 @@ export function UpcomingSessionsPanel({
               onClick={() => setFilter("today")}
               className={
                 filter === "today"
-                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1.5 font-semibold text-white sm:py-1"
-                  : "rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 sm:py-1"
+                  ? "inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1E3A8A] px-2.5 py-1.5 font-semibold text-white sm:py-1"
+                  : "inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 sm:py-1"
               }
             >
-              Solo hoy ({todayCount})
+              <span>Solo hoy</span>
+              <CountBadge count={todayCount} active={filter === "today"} />
             </button>
             <button
               type="button"
               onClick={() => setFilter("all")}
               className={
                 filter === "all"
-                  ? "rounded-md bg-[#1E3A8A] px-2.5 py-1.5 font-semibold text-white sm:py-1"
-                  : "rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 sm:py-1"
+                  ? "inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1E3A8A] px-2.5 py-1.5 font-semibold text-white sm:py-1"
+                  : "inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 sm:py-1"
               }
             >
-              Todas ({sessions.length})
+              <span>Todas</span>
+              <CountBadge count={sessions.length} active={filter === "all"} />
             </button>
           </div>
 
@@ -124,7 +128,9 @@ export function UpcomingSessionsPanel({
                 onClick={() => setFilter("all")}
                 className="text-xs font-semibold text-emerald-700 hover:underline dark:text-[#6EE7B7]"
               >
-                Ver las {sessions.length} clase(s) de próximos días →
+                Ver {sessions.length === 1 ? "la" : "las"}{" "}
+                {pluralize(sessions.length, "clase", "clases")} de próximos días
+                →
               </button>
             </div>
           ) : (

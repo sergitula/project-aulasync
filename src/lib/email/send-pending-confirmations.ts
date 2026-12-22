@@ -195,6 +195,21 @@ export async function sendPendingConfirmations(
       cancelUrl,
     });
 
+    // Reclamo atómico previo: evita duplicados si el cron y un envío manual coinciden al mismo segundo
+    const claimedAt = new Date().toISOString();
+    const { data: claimedRows, error: claimError } = await supabase
+      .from("bookings")
+      .update({ confirmation_sent_at: claimedAt })
+      .eq("session_group_id", sessionId)
+      .is("confirmation_sent_at", null)
+      .select("id");
+
+    if (claimError || !claimedRows || claimedRows.length === 0) {
+      continue;
+    }
+
+    const claimedIds = claimedRows.map((r) => r.id);
+
     const result = await sendTransactionalEmail({
       to: email,
       subject: mail.subject,
@@ -215,14 +230,18 @@ export async function sendPendingConfirmations(
 
     if (result.status === "sent") {
       summary.sent += 1;
+    } else {
+      // Revertir el reclamo si el envío no se concretó para permitir reintento posterior
       await supabase
         .from("bookings")
-        .update({ confirmation_sent_at: new Date().toISOString() })
-        .eq("session_group_id", sessionId);
-    } else if (result.status === "skipped_no_provider") {
-      summary.skippedNoProvider += 1;
-    } else {
-      summary.failed += 1;
+        .update({ confirmation_sent_at: null })
+        .in("id", claimedIds);
+
+      if (result.status === "skipped_no_provider") {
+        summary.skippedNoProvider += 1;
+      } else {
+        summary.failed += 1;
+      }
     }
   }
 

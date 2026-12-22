@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useActionState,
   useEffect,
   useMemo,
@@ -10,10 +11,20 @@ import {
   useTransition,
 } from "react";
 import Link from "next/link";
-import { LuCheck, LuInfo, LuMonitor, LuUser } from "react-icons/lu";
+import {
+  LuCheck,
+  LuChevronLeft,
+  LuChevronRight,
+  LuInfo,
+  LuMessageCircle,
+  LuMonitor,
+  LuCalendarOff,
+  LuUser,
+} from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { ToggleChip } from "@/components/toggle-chip";
+import { buildWhatsAppHref } from "@/lib/format-utils";
 import type { Database } from "@/types/database.types";
 import { useActionToast } from "@/lib/use-action-toast";
 import {
@@ -89,6 +100,12 @@ interface ScheduleGridClientProps {
   canBook: boolean;
   targetStudentId?: string;
   myBookings: MyBookingInfo[];
+  studentBookingEnabled?: boolean;
+  recessEnabled?: boolean;
+  recessReturnDate?: string | null;
+  recessMessage?: string | null;
+  teacherName?: string;
+  teacherWhatsapp?: string | null;
 }
 
 function formatShortHeaderDate(isoDate: string): {
@@ -472,12 +489,27 @@ export function ScheduleGridClient({
   canBook,
   targetStudentId,
   myBookings,
+  studentBookingEnabled = true,
+  recessEnabled = false,
+  recessReturnDate = null,
+  recessMessage = null,
+  teacherName = "el docente",
+  teacherWhatsapp = null,
 }: ScheduleGridClientProps) {
+  const onlineBookingPaused = recessEnabled || !studentBookingEnabled;
+  const teacherWhatsappHref = buildWhatsAppHref(
+    teacherWhatsapp,
+    recessEnabled
+      ? "Hola! Vi el aviso de receso en AulaSync y quería hacerte una consulta."
+      : "Hola! Vi tus horarios disponibles en AulaSync y quería coordinar una clase."
+  );
   const [viewMode, setViewMode] = useState<"list" | "table">("list");
   const [shiftFilter, setShiftFilter] = useState<"all" | "morning" | "afternoon">(
     "all"
   );
-  const [weekPage, setWeekPage] = useState<0 | 1>(0);
+  const [weekPage, setWeekPage] = useState<number>(0);
+  const [selectedListDay, setSelectedListDay] = useState<string>("all");
+  const [showConfirmDetails, setShowConfirmDetails] = useState(false);
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
   const bookingPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -608,8 +640,8 @@ export function ScheduleGridClient({
       onClick={() => setShiftFilter(value)}
       className={
         shiftFilter === value
-          ? "rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-sm font-medium text-white"
-          : "rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-semibold text-white sm:text-sm"
+          : "shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:text-sm"
       }
     >
       {label}
@@ -619,7 +651,7 @@ export function ScheduleGridClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="no-scrollbar inline-flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">
           {filterBtn("all", "Todos los turnos")}
           {filterBtn("morning", "Turno mañana")}
           {filterBtn("afternoon", "Turno tarde")}
@@ -653,6 +685,71 @@ export function ScheduleGridClient({
         </div>
       </div>
 
+      {recessEnabled ? (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-300/60 bg-amber-50/50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/35 dark:bg-amber-950/20 dark:text-amber-200">
+          <div className="flex items-start gap-3">
+            <LuCalendarOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Período de receso activo
+                {recessReturnDate ? (
+                  <span className="font-normal">
+                    {" "}
+                    · Regreso estimado:{" "}
+                    <strong className="capitalize">
+                      {formatIsoDateLong(recessReturnDate)}
+                    </strong>
+                  </span>
+                ) : null}
+              </p>
+              <p className="text-xs leading-relaxed opacity-90">
+                {recessMessage?.trim() ||
+                  "Las reservas online están pausadas temporalmente durante el receso. Podés consultar tu cuenta corriente y tarifas con normalidad."}
+              </p>
+            </div>
+          </div>
+          {teacherWhatsappHref ? (
+            <a
+              href={teacherWhatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 dark:bg-emerald-500 dark:text-[#052E22] dark:hover:bg-emerald-400"
+            >
+              <LuMessageCircle className="h-3.5 w-3.5" />
+              <span>Escribir por WhatsApp</span>
+            </a>
+          ) : null}
+        </div>
+      ) : !studentBookingEnabled ? (
+        <div className="flex flex-col gap-3 rounded-2xl border border-sky-300/60 bg-blue-50/60 p-4 text-sm text-slate-800 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-500/30 dark:text-slate-200">
+          <div className="flex items-start gap-2.5">
+            <LuInfo className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#1E3A8A]" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                Agenda en modo solo consulta — Coordinación directa con{" "}
+                {teacherName}
+              </p>
+              <p className="text-xs text-slate-600">
+                Las reservas online desde la web están pausadas temporalmente.
+                Consultá aquí la disponibilidad y coordiná tu horario
+                personalmente con el docente.
+              </p>
+            </div>
+          </div>
+          {teacherWhatsappHref ? (
+            <a
+              href={teacherWhatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 dark:bg-emerald-500 dark:text-[#052E22] dark:hover:bg-emerald-400"
+            >
+              <LuMessageCircle className="h-3.5 w-3.5" />
+              <span>Coordinar por WhatsApp</span>
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
       {isAdmin ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
           <span>
@@ -666,7 +763,7 @@ export function ScheduleGridClient({
             Ir a Agenda docente →
           </Link>
         </div>
-      ) : !isAuthenticated ? (
+      ) : !onlineBookingPaused && !isAuthenticated ? (
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
           Estás viendo la grilla como invitado.{" "}
           <Link
@@ -677,7 +774,7 @@ export function ScheduleGridClient({
           </Link>
           .
         </div>
-      ) : !profileCompleted ? (
+      ) : !onlineBookingPaused && !profileCompleted ? (
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
           <Link
             href="/onboarding"
@@ -687,7 +784,7 @@ export function ScheduleGridClient({
           </Link>{" "}
           antes de confirmar una reserva.
         </div>
-      ) : !canBook ? (
+      ) : !onlineBookingPaused && !canBook ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3.5 text-sm leading-relaxed text-amber-900">
           <p className="font-semibold">
             Tu cuenta está registrada y pendiente de alta docente.
@@ -701,18 +798,35 @@ export function ScheduleGridClient({
         </div>
       ) : null}
 
-      {/* Aviso claro de confirmación obligatoria */}
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900">
-        <LuInfo className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          <strong>Confirmación obligatoria de reservas:</strong> todas las
-          clases reservadas deben confirmarse antes del horario acordado.
-          Recibirás un aviso automático por{" "}
-          <strong>correo electrónico</strong> (con botones para confirmar o
-          liberar tu lugar) y también podés confirmar directamente por{" "}
-          <strong>WhatsApp</strong> con el docente.
-        </p>
-      </div>
+      {/* Aviso compacto de confirmación obligatoria (se oculta en período de receso) */}
+      {!recessEnabled ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2">
+              <LuInfo className="h-4 w-4 shrink-0" />
+              <span>
+                <strong>Confirmación obligatoria:</strong> todas las clases
+                deben confirmarse antes de comenzar.
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowConfirmDetails((v) => !v)}
+              className="shrink-0 font-semibold underline hover:opacity-80"
+            >
+              {showConfirmDetails ? "Ocultar detalles" : "Ver detalles"}
+            </button>
+          </div>
+          {showConfirmDetails ? (
+            <p className="mt-2 border-t border-amber-200/70 pt-2 leading-relaxed">
+              Recibirás un aviso automático por{" "}
+              <strong>correo electrónico</strong> con botones para confirmar o
+              liberar tu lugar al instante, y también podés confirmar
+              directamente por <strong>WhatsApp</strong> con el docente.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {isAuthenticated && myBookings.length > 0 ? (
         <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 text-xs sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:space-y-0 sm:px-4 sm:py-2.5">
@@ -758,38 +872,46 @@ export function ScheduleGridClient({
         /* VISTA TABLA TRADICIONAL */
         <div className="space-y-4">
           {allDates.length > 7 ? (
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-600">
                 Tocá cualquier horario libre para elegir duración y reservar.
               </p>
-              <div className="flex gap-2">
+              <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setWeekPage(0)}
-                  className={
-                    weekPage === 0
-                      ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  }
+                  disabled={weekPage === 0}
+                  onClick={() => setWeekPage((p) => Math.max(0, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Semana 1
+                  <LuChevronLeft className="h-3.5 w-3.5" />
+                  <span>Semana anterior</span>
                 </button>
+                <span className="px-2 font-mono text-[11px] font-medium text-slate-500 tabular-nums">
+                  {weekPage + 1} / {Math.ceil(allDates.length / 7)}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setWeekPage(1)}
-                  className={
-                    weekPage === 1
-                      ? "rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  disabled={(weekPage + 1) * 7 >= allDates.length}
+                  onClick={() =>
+                    setWeekPage((p) =>
+                      (p + 1) * 7 < allDates.length ? p + 1 : p
+                    )
                   }
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Semana 2
+                  <span>Semana siguiente</span>
+                  <LuChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
           ) : null}
 
-          {activeSlotInfo && !isAdmin && isAuthenticated && profileCompleted && canBook ? (
+          {activeSlotInfo &&
+          !onlineBookingPaused &&
+          !isAdmin &&
+          isAuthenticated &&
+          profileCompleted &&
+          canBook ? (
             <div
               ref={bookingPanelRef}
               className="scroll-mt-24 rounded-2xl border border-[#1E3A8A]/30 bg-white p-4 shadow-xs"
@@ -813,7 +935,7 @@ export function ScheduleGridClient({
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
             <table
-              className={`w-full border-collapse text-left text-xs ${
+              className={`w-full border-separate border-spacing-0 text-left text-xs ${
                 tableDates.length <= 2
                   ? ""
                   : tableDates.length === 3
@@ -822,8 +944,8 @@ export function ScheduleGridClient({
               }`}
             >
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="sticky left-0 z-10 w-24 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28">
+                <tr className="bg-slate-50">
+                  <th className="sticky left-0 z-10 w-24 border-b border-r border-slate-200 bg-slate-50 px-3 py-3 font-semibold text-slate-700 sm:w-28 dark:text-slate-200">
                     Horario
                   </th>
                   {tableDates.map((dateIso) => {
@@ -831,7 +953,7 @@ export function ScheduleGridClient({
                     return (
                       <th
                         key={dateIso}
-                        className="px-2 py-3 text-center font-semibold text-slate-800"
+                        className="border-b border-slate-200 px-2 py-3 text-center font-semibold text-slate-800"
                       >
                         <div className="capitalize">{weekday}</div>
                         <div className="font-mono text-[11px] font-normal text-slate-500">
@@ -842,12 +964,31 @@ export function ScheduleGridClient({
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tableRows.map((row) => (
-                  <tr key={row.key} className="hover:bg-slate-50/40">
-                    <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2.5 font-mono text-[11px] font-medium text-slate-700">
-                      {formatTimeShort(row.start)}–{formatTimeShort(row.end)}
-                    </td>
+              <tbody>
+                {tableRows.map((row, rowIdx) => {
+                  const isAfternoon = timeToMinutes(row.start) >= 13 * 60;
+                  const prevIsMorning =
+                    rowIdx > 0 &&
+                    timeToMinutes(tableRows[rowIdx - 1].start) < 13 * 60;
+                  const showShiftDivider =
+                    shiftFilter === "all" && isAfternoon && prevIsMorning;
+
+                  return (
+                    <Fragment key={row.key}>
+                      {showShiftDivider ? (
+                        <tr className="bg-slate-50">
+                          <td
+                            colSpan={tableDates.length + 1}
+                            className="border-y border-slate-200 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                          >
+                            Turno tarde
+                          </td>
+                        </tr>
+                      ) : null}
+                      <tr className="hover:bg-slate-50/40">
+                        <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-slate-200 bg-white px-3 py-2.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+                          {formatTimeShort(row.start)}–{formatTimeShort(row.end)}
+                        </td>
                     {tableDates.map((dateIso) => {
                       const cellSlot = (grouped[dateIso] ?? []).find(
                         (s) =>
@@ -858,7 +999,7 @@ export function ScheduleGridClient({
                         return (
                           <td
                             key={dateIso}
-                            className="px-2 py-2 text-center text-slate-300"
+                            className="border-b border-slate-100 px-2 py-2 text-center text-slate-300"
                           >
                             —
                           </td>
@@ -887,7 +1028,10 @@ export function ScheduleGridClient({
 
                       if (cellSlot.is_blocked) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <span className="inline-block w-full rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700">
                               Bloqueado
                             </span>
@@ -918,7 +1062,10 @@ export function ScheduleGridClient({
                             : null;
 
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <button
                               type="button"
                               onClick={() => {
@@ -951,7 +1098,10 @@ export function ScheduleGridClient({
 
                       if (!isBookable) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <span className="inline-block w-full rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-500">
                               Ocupado
                             </span>
@@ -965,9 +1115,32 @@ export function ScheduleGridClient({
                           ? `Mixto (${cellSlot.effective_max_capacity - cellSlot.active_bookings_count})`
                           : "Libre";
 
+                      if (onlineBookingPaused) {
+                        return (
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
+                            <span
+                              title={
+                                recessEnabled
+                                  ? "Período de receso activo"
+                                  : "Coordinación directa con el docente"
+                              }
+                              className="inline-block w-full rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#0F766E] opacity-80"
+                            >
+                              {cellLabel}
+                            </span>
+                          </td>
+                        );
+                      }
+
                       if (!isAuthenticated || !profileCompleted) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <Link
                               href={isAuthenticated ? "/onboarding" : "/login"}
                               className="inline-block w-full rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#0F766E] hover:bg-teal-100"
@@ -980,9 +1153,16 @@ export function ScheduleGridClient({
 
                       if (!canBook) {
                         return (
-                          <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                          <td
+                            key={dateIso}
+                            className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                          >
                             <span
-                              title="Requiere alta docente para reservar"
+                              title={
+                                isAdmin
+                                  ? "Vista previa docente"
+                                  : "Requiere alta docente para reservar"
+                              }
                               className="inline-block w-full rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-[#0F766E] opacity-80"
                             >
                               {cellLabel}
@@ -992,7 +1172,10 @@ export function ScheduleGridClient({
                       }
 
                       return (
-                        <td key={dateIso} className="px-1.5 py-1.5 text-center">
+                        <td
+                          key={dateIso}
+                          className="border-b border-slate-100 px-1.5 py-1.5 text-center"
+                        >
                           <button
                             type="button"
                             onClick={() =>
@@ -1013,22 +1196,68 @@ export function ScheduleGridClient({
                         </td>
                       );
                     })}
-                  </tr>
-                ))}
+                      </tr>
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 text-[11px] text-slate-500">
+              <span>
+                <strong className="font-mono text-slate-400">—</strong> Sin
+                franja publicada
+              </span>
+            </div>
           </div>
         </div>
       ) : (
-        /* VISTA LISTA */
-        <div className="space-y-8">
-          {Object.entries(grouped).map(([dateIso, daySlots]) => (
+        /* VISTA LISTA COMPACTA */
+        <div className="space-y-6">
+          {allDates.length > 1 ? (
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setSelectedListDay("all")}
+                className={
+                  selectedListDay === "all"
+                    ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold text-white"
+                    : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                }
+              >
+                Todos los días
+              </button>
+              {allDates.map((d) => {
+                const { weekday, dayMonth } = formatShortHeaderDate(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setSelectedListDay(d)}
+                    className={
+                      selectedListDay === d
+                        ? "shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A8A] px-3 py-1.5 text-xs font-semibold capitalize text-white"
+                        : "shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium capitalize text-slate-600 hover:bg-slate-50"
+                    }
+                  >
+                    {weekday} {dayMonth}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {Object.entries(grouped)
+            .filter(
+              ([dateIso]) =>
+                selectedListDay === "all" || dateIso === selectedListDay
+            )
+            .map(([dateIso, daySlots]) => (
             <section key={dateIso} className="space-y-3">
               <h2 className="text-sm font-semibold capitalize text-slate-800">
                 {formatIsoDateLong(dateIso)}
               </h2>
 
-              <div className="grid gap-3">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {daySlots.map((slot) => {
                   const alreadyMine = mySlotSet.has(slot.slot_id);
                   const isStrict = slot.effective_capacity_mode === "strict";
@@ -1169,7 +1398,7 @@ export function ScheduleGridClient({
                                 </button>
                               );
                             })()
-                          ) : isBookable ? (
+                          ) : isBookable && !onlineBookingPaused ? (
                             isAuthenticated && profileCompleted ? (
                               canBook ? (
                                 <button
@@ -1187,11 +1416,11 @@ export function ScheduleGridClient({
                                     ? "Unirme a este grupo"
                                     : "Reservar desde aquí"}
                                 </button>
-                              ) : (
+                              ) : !isAdmin ? (
                                 <span className="inline-block rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
                                   Requiere alta docente
                                 </span>
-                              )
+                              ) : null
                             ) : (
                               <Link
                                 href={
@@ -1208,7 +1437,9 @@ export function ScheduleGridClient({
                         </div>
                       </div>
 
-                      {activeSlotId === slot.slot_id && isBookable ? (
+                      {activeSlotId === slot.slot_id &&
+                      isBookable &&
+                      !onlineBookingPaused ? (
                         <div className="mt-3">
                           <SlotBookingForm
                             key={slot.slot_id}

@@ -175,7 +175,9 @@ export async function updateAppSettings(
 
   const mode = String(formData.get("default_capacity_mode") ?? "strict");
   const maxMixed = Number(formData.get("default_mixed_capacity") ?? 2);
-  const leadMinutes = Number(formData.get("confirmation_lead_minutes") ?? 120);
+  const rawLead = formData.get("confirmation_lead_minutes");
+  const hasLead = rawLead !== null && String(rawLead).trim() !== "";
+  const leadMinutes = hasLead ? Number(rawLead) : null;
   const timezone = String(formData.get("timezone") ?? "America/Argentina/Buenos_Aires").trim();
   const currency = String(formData.get("currency") ?? "ARS").trim().toUpperCase();
 
@@ -185,19 +187,26 @@ export async function updateAppSettings(
   if (!Number.isInteger(maxMixed) || maxMixed < 1 || maxMixed > 20) {
     return { error: "El cupo mixto por defecto debe ser un número entre 1 y 20." };
   }
-  if (!Number.isInteger(leadMinutes) || leadMinutes < 15 || leadMinutes > 1440) {
+  if (
+    leadMinutes !== null &&
+    (!Number.isInteger(leadMinutes) || leadMinutes < 15 || leadMinutes > 1440)
+  ) {
     return { error: "La antelación de confirmación debe estar entre 15 y 1440 minutos." };
+  }
+
+  const updatePayload: Database["public"]["Tables"]["app_settings"]["Update"] = {
+    default_capacity_mode: mode,
+    default_mixed_capacity: maxMixed,
+    timezone: timezone || "America/Argentina/Buenos_Aires",
+    currency: currency || "ARS",
+  };
+  if (leadMinutes !== null) {
+    updatePayload.confirmation_lead_minutes = leadMinutes;
   }
 
   const { error } = await supabase
     .from("app_settings")
-    .update({
-      default_capacity_mode: mode,
-      default_mixed_capacity: maxMixed,
-      confirmation_lead_minutes: leadMinutes,
-      timezone: timezone || "America/Argentina/Buenos_Aires",
-      currency: currency || "ARS",
-    })
+    .update(updatePayload)
     .eq("id", 1);
 
   if (error) {

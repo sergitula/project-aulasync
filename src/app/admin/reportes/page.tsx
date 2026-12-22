@@ -29,8 +29,8 @@ async function AdminReportsContent() {
             Reportes y exportación a Excel
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Descargá tus planillas en formato `.xlsx` listas para abrir en Excel
-            o Google Sheets.
+            Descargá tus planillas en formato Excel listas para abrir en
+            Microsoft Excel o Google Sheets.
           </p>
         </div>
 
