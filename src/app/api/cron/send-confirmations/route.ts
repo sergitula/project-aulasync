@@ -39,8 +39,16 @@ async function handleCron(request: Request) {
 
   const teacherSummary = await sendTeacherUpcomingReminders(supabase);
 
+  // Registrar el último pulso exitoso del servicio automático para mostrar su estado en /admin/configuracion
+  const checkedAt = new Date().toISOString();
+  await supabase
+    .from("app_settings")
+    .update({ last_cron_run_at: checkedAt })
+    .eq("id", 1);
+
   return NextResponse.json({
     ok: true,
+    checkedAt,
     studentReminders: studentSummary,
     teacherReminders: teacherSummary,
   });

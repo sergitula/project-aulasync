@@ -6,6 +6,34 @@ import { AppNavbar } from "@/components/app-navbar";
 import { PageLoadingState } from "@/components/page-loading-state";
 import { ConfigAdminClient } from "./config-client";
 
+function formatRelativeMinutes(diffMinutes: number): string {
+  if (diffMinutes < 1) return "hace menos de 1 min";
+  if (diffMinutes === 1) return "hace 1 min";
+  if (diffMinutes < 60) return `hace ${diffMinutes} min`;
+  const hours = Math.floor(diffMinutes / 60);
+  if (hours < 24) return hours === 1 ? "hace 1 hora" : `hace ${hours} horas`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "hace 1 día" : `hace ${days} días`;
+}
+
+function computeCronHealth(lastCronRunAt: string | null): {
+  cronHealth: "active" | "delayed" | "never";
+  lastCronRelative: string | null;
+} {
+  if (!lastCronRunAt) {
+    return { cronHealth: "never", lastCronRelative: null };
+  }
+  const parsedMs = new Date(lastCronRunAt).getTime();
+  if (!Number.isFinite(parsedMs)) {
+    return { cronHealth: "never", lastCronRelative: null };
+  }
+  const diffMinutes = Math.max(0, Math.floor((Date.now() - parsedMs) / 60000));
+  return {
+    cronHealth: diffMinutes <= 25 ? "active" : "delayed",
+    lastCronRelative: formatRelativeMinutes(diffMinutes),
+  };
+}
+
 async function AdminConfigContent() {
   await connection();
   const { supabase } = await requireAdmin();
@@ -21,6 +49,7 @@ async function AdminConfigContent() {
 
   const effectiveSettings = settingsRes.data ?? {
     id: 1,
+    last_cron_run_at: null,
     default_capacity_mode: "strict" as const,
     default_mixed_capacity: 2,
     confirmation_lead_minutes: 120,
@@ -40,6 +69,9 @@ async function AdminConfigContent() {
   };
 
   const emailProvider = getActiveEmailProviderName();
+  const { cronHealth, lastCronRelative } = computeCronHealth(
+    effectiveSettings.last_cron_run_at
+  );
 
   return (
     <>
@@ -63,7 +95,9 @@ async function AdminConfigContent() {
         <ConfigAdminClient
           settings={effectiveSettings}
           notificationLogs={logsRes.data ?? []}
-          emailProvider={emailProvider ?? "No configurado"}
+          hasEmailProvider={Boolean(emailProvider)}
+          cronHealth={cronHealth}
+          lastCronRelative={lastCronRelative}
         />
       </main>
     </>

@@ -26,6 +26,7 @@ async function AdminScheduleContent() {
 
   const effectiveSettings = settings ?? {
     id: 1,
+    last_cron_run_at: null,
     default_capacity_mode: "strict" as const,
     default_mixed_capacity: 2,
     confirmation_lead_minutes: 120,

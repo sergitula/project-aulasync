@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { LuBell, LuClock, LuHistory, LuMail, LuSettings } from "react-icons/lu";
+import { LuBell, LuHistory, LuInfo, LuMail, LuSettings } from "react-icons/lu";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { FieldError } from "@/components/field-error";
@@ -34,9 +34,9 @@ type SettingsRow = Database["public"]["Tables"]["app_settings"]["Row"];
 type NotificationLogRow =
   Database["public"]["Tables"]["notification_logs"]["Row"];
 
-function formatMinutesWithHours(minutes: number): string {
+function formatDurationClean(minutes: number): string {
   const safe = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0;
-  return `${safe} min (${formatDurationMinutes(safe)})`;
+  return formatDurationMinutes(safe);
 }
 
 function getNotificationTypeMeta(type: string): {
@@ -105,12 +105,17 @@ function getNotificationTypeMeta(type: string): {
 export function ConfigAdminClient({
   settings,
   notificationLogs,
-  emailProvider,
+  hasEmailProvider,
+  cronHealth,
+  lastCronRelative,
 }: {
   settings: SettingsRow;
   notificationLogs: NotificationLogRow[];
-  emailProvider: string;
+  hasEmailProvider: boolean;
+  cronHealth: "active" | "delayed" | "never";
+  lastCronRelative: string | null;
 }) {
+  const [cronTooltipOpen, setCronTooltipOpen] = useState(false);
   const [tab, setTab] = useState<
     "students" | "teacher" | "general" | "history"
   >("students");
@@ -172,6 +177,9 @@ export function ConfigAdminClient({
     }),
     {}
   );
+  const [remMode, setRemMode] = useState<"automatic" | "manual">(
+    settings.reminder_dispatch_mode === "manual" ? "manual" : "automatic"
+  );
   const [remLeadMinutes, setRemLeadMinutes] = useState<number>(
     settings.confirmation_lead_minutes
   );
@@ -215,6 +223,9 @@ export function ConfigAdminClient({
       errorTitle: "Error al enviar",
     }),
     {}
+  );
+  const [teacherReminderEnabled, setTeacherReminderEnabled] = useState<boolean>(
+    settings.teacher_reminder_enabled
   );
   const [teacherLeadMinutes, setTeacherLeadMinutes] = useState<number>(
     settings.teacher_reminder_lead_minutes
@@ -309,35 +320,116 @@ export function ConfigAdminClient({
       {/* TAB 1: NOTIFICACIONES A ALUMNOS */}
       {tab === "students" ? (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-900">
                   Recordatorios de asistencia para alumnos
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Proveedor de correo activo:{" "}
-                  <strong className="text-slate-900">{emailProvider}</strong>.
-                  Los alumnos reciben 1 correo unificado por sesión con botones
-                  &quot;Confirmo asistencia&quot; y &quot;No puedo asistir&quot;.
+                  Cada alumno recibe un correo unificado por sesión con botones
+                  directos para confirmar asistencia o avisar que no puede ir.
                 </p>
               </div>
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-[#6EE7B7]">
-                {settings.reminder_dispatch_mode === "manual"
-                  ? "Modo Manual"
-                  : "Modo Automático"}
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                <span
+                  className={
+                    settings.reminder_dispatch_mode === "manual"
+                      ? "inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/35 dark:text-amber-300"
+                      : "inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-[#6EE7B7]/35 dark:text-[#6EE7B7]"
+                  }
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      settings.reminder_dispatch_mode === "manual"
+                        ? "bg-amber-500 dark:bg-amber-400"
+                        : "bg-emerald-500 dark:bg-[#6EE7B7]"
+                    }`}
+                  />
+                  {settings.reminder_dispatch_mode === "manual"
+                    ? "Modo Manual"
+                    : "Modo Automático"}
+                </span>
+
+                {/* Indicador vivo del servicio automático con tooltip explicativo */}
+                <div className="group relative">
+                  <button
+                    type="button"
+                    onClick={() => setCronTooltipOpen((v) => !v)}
+                    onBlur={() => setCronTooltipOpen(false)}
+                    aria-expanded={cronTooltipOpen}
+                    className={
+                      cronHealth === "active"
+                        ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-500/15 dark:border-[#6EE7B7]/30 dark:text-[#6EE7B7]"
+                        : cronHealth === "delayed"
+                          ? "inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-300"
+                          : "inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100"
+                    }
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        cronHealth === "active"
+                          ? "bg-emerald-500 dark:bg-[#6EE7B7]"
+                          : cronHealth === "delayed"
+                            ? "bg-amber-500 dark:bg-amber-400"
+                            : "bg-slate-400"
+                      }`}
+                    />
+                    <span>
+                      {cronHealth === "active"
+                        ? "Envío automático activo"
+                        : cronHealth === "delayed"
+                          ? "Sin chequeo reciente"
+                          : "Servicio pendiente"}
+                    </span>
+                    <LuInfo className="h-3.5 w-3.5 opacity-75" />
+                  </button>
+
+                  <div
+                    role="tooltip"
+                    className={`pointer-events-none absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg transition-opacity sm:w-80 ${
+                      cronTooltipOpen
+                        ? "opacity-100"
+                        : "opacity-0 group-hover:opacity-100"
+                    }`}
+                  >
+                    <p className="font-semibold text-slate-900">
+                      ¿Qué es el servicio automático?
+                    </p>
+                    <p className="mt-1">
+                      Revisa tus clases cada 10 minutos en segundo plano y envía
+                      los recordatorios configurados aunque no tengas la página
+                      abierta.
+                    </p>
+                    <p className="mt-1.5 font-medium text-[#0F766E]">
+                      {lastCronRelative
+                        ? `Último chequeo registrado: ${lastCronRelative}.`
+                        : "Todavía no registró su primera ejecución automática."}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
+
+            {!hasEmailProvider ? (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                El servicio de correo aún no está configurado en el servidor.
+                Los envíos quedarán en pausa hasta agregar las credenciales de
+                correo.
+              </div>
+            ) : null}
 
             <form
               noValidate
               onSubmit={remSettingsForm.handleSubmit((vals) => {
                 const fd = new FormData();
                 fd.set("reminder_dispatch_mode", vals.reminder_dispatch_mode);
-                fd.set(
-                  "confirmation_lead_minutes",
-                  String(vals.confirmation_lead_minutes)
-                );
+                const safeMinutes =
+                  vals.reminder_dispatch_mode === "manual"
+                    ? settings.confirmation_lead_minutes
+                    : Number(vals.confirmation_lead_minutes);
+                fd.set("confirmation_lead_minutes", String(safeMinutes));
                 startTransition(() => remSettingsAction(fd));
               })}
               className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3"
@@ -347,43 +439,86 @@ export function ConfigAdminClient({
                   Modalidad de envío
                 </label>
                 <select
-                  {...remSettingsForm.register("reminder_dispatch_mode")}
+                  {...remSettingsForm.register("reminder_dispatch_mode", {
+                    onChange: (e) => {
+                      const nextMode =
+                        e.target.value === "manual" ? "manual" : "automatic";
+                      setRemMode(nextMode);
+                      if (nextMode === "manual") {
+                        remSettingsForm.clearErrors("confirmation_lead_minutes");
+                      }
+                    },
+                  })}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
-                  <option value="automatic">Automático (cron programado)</option>
-                  <option value="manual">Manual (solo a pedido)</option>
+                  <option value="automatic">Automático</option>
+                  <option value="manual">Manual</option>
                 </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {remMode === "manual"
+                    ? "Solo se envían cuando presionás el botón de envío."
+                    : "Se envían solos según la antelación elegida."}
+                </p>
               </div>
+
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Antelación (en minutos)
+                  Antelación de aviso
                 </label>
-                <input
-                  type="number"
-                  {...remSettingsForm.register("confirmation_lead_minutes", {
-                    validate: (v) =>
-                      validateIntegerRange(v, 15, 1440, "La antelación"),
-                    onChange: (e) => setRemLeadMinutes(Number(e.target.value)),
-                  })}
-                  className={`mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
-                    Boolean(
-                      remSettingsForm.formState.errors.confirmation_lead_minutes
-                    )
-                  )}`}
-                />
-                <FieldError
-                  message={
-                    remSettingsForm.formState.errors.confirmation_lead_minutes
-                      ?.message
-                  }
-                />
-                {!remSettingsForm.formState.errors.confirmation_lead_minutes ? (
-                  <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                    Equivale a: {formatMinutesWithHours(remLeadMinutes)} antes del
-                    turno
+                <div className="relative mt-1">
+                  {remMode === "manual" ? (
+                    <input
+                      key="rem-lead-disabled"
+                      type="number"
+                      disabled
+                      readOnly
+                      value={remLeadMinutes}
+                      className="w-full cursor-not-allowed rounded-lg border border-slate-300 bg-white py-2 pr-12 pl-3 text-sm text-slate-900 opacity-55"
+                    />
+                  ) : (
+                    <input
+                      key="rem-lead-enabled"
+                      type="number"
+                      {...remSettingsForm.register("confirmation_lead_minutes", {
+                        validate: (v) =>
+                          validateIntegerRange(v, 15, 1440, "La antelación"),
+                        onChange: (e) =>
+                          setRemLeadMinutes(Number(e.target.value)),
+                      })}
+                      className={`w-full rounded-lg border bg-white py-2 pr-12 pl-3 text-sm text-slate-900 ${inputBorderClass(
+                        Boolean(
+                          remSettingsForm.formState.errors
+                            .confirmation_lead_minutes
+                        )
+                      )}`}
+                    />
+                  )}
+                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400">
+                    min
+                  </span>
+                </div>
+                {remMode === "manual" ? (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Solo aplica en modo Automático.
                   </p>
-                ) : null}
+                ) : (
+                  <>
+                    <FieldError
+                      message={
+                        remSettingsForm.formState.errors
+                          .confirmation_lead_minutes?.message
+                      }
+                    />
+                    {!remSettingsForm.formState.errors
+                      .confirmation_lead_minutes ? (
+                      <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                        = {formatDurationClean(remLeadMinutes)} antes de la clase
+                      </p>
+                    ) : null}
+                  </>
+                )}
               </div>
+
               <div className="flex items-start sm:pt-5">
                 <button
                   type="submit"
@@ -456,25 +591,30 @@ export function ConfigAdminClient({
                   onClick={() => setConfirmBulkReminder({ mode: "configured" })}
                   className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0D5F59] disabled:opacity-60"
                 >
-                  Enviar dentro de la ventana configurada (
-                  {formatMinutesWithHours(settings.confirmation_lead_minutes)})
+                  Enviar ventana actual ·{" "}
+                  {formatDurationClean(settings.confirmation_lead_minutes)}
                 </button>
 
                 <div className="flex flex-wrap items-end gap-2">
                   <div>
                     <label className="block text-[11px] font-medium text-slate-600">
-                      O elegir rango personalizado (min)
+                      Rango personalizado
                     </label>
-                    <input
-                      type="number"
-                      min={15}
-                      max={4320}
-                      value={customSendMinutes}
-                      onChange={(e) =>
-                        setCustomSendMinutes(Number(e.target.value))
-                      }
-                      className="mt-1 w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                    />
+                    <div className="relative mt-1 w-28">
+                      <input
+                        type="number"
+                        min={15}
+                        max={4320}
+                        value={customSendMinutes}
+                        onChange={(e) =>
+                          setCustomSendMinutes(Number(e.target.value))
+                        }
+                        className="w-full rounded-lg border border-slate-300 py-1.5 pr-10 pl-2.5 text-xs text-slate-900"
+                      />
+                      <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[11px] font-medium text-slate-400">
+                        min
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -487,26 +627,10 @@ export function ConfigAdminClient({
                     }
                     className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
-                    Enviar próx. {formatMinutesWithHours(customSendMinutes)}
+                    Enviar próximas {formatDurationClean(customSendMinutes)}
                   </button>
                 </div>
               </div>
-            </div>
-
-            {/* Guía breve para automatización en Vercel Hobby */}
-            <div className="mt-5 rounded-xl border border-blue-200/70 bg-blue-50/50 p-4 text-xs leading-relaxed text-slate-700">
-              <p className="flex items-center gap-1.5 font-semibold text-slate-900">
-                <LuClock className="h-3.5 w-3.5" />
-                Automatización cada 10 minutos en Vercel (Plan Hobby gratuito)
-              </p>
-              <p className="mt-1">
-                Para ejecutar automáticamente tanto los recordatorios a alumnos
-                como los recordatorios previos al docente sin pagar Vercel Pro,
-                configurá un job gratuito cada 10 minutos en{" "}
-                <strong>cron-job.org</strong> apuntando a{" "}
-                <code>/api/cron/send-confirmations</code> con el header{" "}
-                <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code>.
-              </p>
             </div>
           </section>
         </div>
@@ -520,9 +644,9 @@ export function ConfigAdminClient({
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Recibí alertas inmediatas cuando un alumno reserve o cancele un
-            turno (con marca <strong>[URGENTE - HOY]</strong> si afecta el mismo
-            día o las próximas 12 horas) y un recordatorio previo configurable
-            antes de cada clase.
+            turno, destacadas como <strong>URGENTE · HOY</strong> si afectan el
+            mismo día o las próximas 12 horas, y un recordatorio previo antes de
+            cada clase.
           </p>
 
           <form
@@ -538,7 +662,11 @@ export function ConfigAdminClient({
               }
               fd.set(
                 "teacher_reminder_lead_minutes",
-                String(vals.teacher_reminder_lead_minutes)
+                String(
+                  vals.teacher_reminder_enabled
+                    ? vals.teacher_reminder_lead_minutes
+                    : settings.teacher_reminder_lead_minutes
+                )
               );
               startTransition(() => teacherNotifAction(fd));
             })}
@@ -587,7 +715,15 @@ export function ConfigAdminClient({
 
               <ToggleChip
                 variant="card"
-                {...teacherForm.register("teacher_reminder_enabled")}
+                {...teacherForm.register("teacher_reminder_enabled", {
+                  onChange: (e) => {
+                    const checked = Boolean(e.target.checked);
+                    setTeacherReminderEnabled(checked);
+                    if (!checked) {
+                      teacherForm.clearErrors("teacher_reminder_lead_minutes");
+                    }
+                  },
+                })}
                 labelClassName="text-sm"
               >
                 <strong className="block font-semibold">
@@ -599,57 +735,99 @@ export function ConfigAdminClient({
                 </span>
               </ToggleChip>
 
-              <div className="pl-6">
+              <div className="pl-2 sm:pl-6">
                 <label className="block text-xs font-medium text-slate-700">
-                  Antelación del recordatorio docente (en minutos)
+                  Antelación del recordatorio docente
                 </label>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <input
-                    type="number"
-                    {...teacherForm.register("teacher_reminder_lead_minutes", {
-                      valueAsNumber: true,
-                      onChange: (e) =>
-                        setTeacherLeadMinutes(Number(e.target.value)),
-                      validate: (v) =>
-                        validateIntegerRange(v, 5, 1440, "La antelación"),
-                    })}
-                    className={`w-28 rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-900 ${inputBorderClass(
-                      Boolean(
-                        teacherForm.formState.errors
-                          .teacher_reminder_lead_minutes
-                      )
-                    )}`}
-                  />
+                  <div className="relative w-28">
+                    {!teacherReminderEnabled ? (
+                      <input
+                        key="teacher-lead-disabled"
+                        type="number"
+                        disabled
+                        readOnly
+                        value={teacherLeadMinutes}
+                        className="w-full cursor-not-allowed rounded-lg border border-slate-300 bg-white py-1.5 pr-10 pl-3 text-sm text-slate-900 opacity-55"
+                      />
+                    ) : (
+                      <input
+                        key="teacher-lead-enabled"
+                        type="number"
+                        {...teacherForm.register(
+                          "teacher_reminder_lead_minutes",
+                          {
+                            valueAsNumber: true,
+                            onChange: (e) =>
+                              setTeacherLeadMinutes(Number(e.target.value)),
+                            validate: (v) =>
+                              validateIntegerRange(
+                                v,
+                                5,
+                                1440,
+                                "La antelación"
+                              ),
+                          }
+                        )}
+                        className={`w-full rounded-lg border bg-white py-1.5 pr-10 pl-3 text-sm text-slate-900 ${inputBorderClass(
+                          Boolean(
+                            teacherForm.formState.errors
+                              .teacher_reminder_lead_minutes
+                          )
+                        )}`}
+                      />
+                    )}
+                    <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs font-medium text-slate-400">
+                      min
+                    </span>
+                  </div>
                   {[15, 30, 60, 120].map((m) => (
                     <button
                       key={m}
                       type="button"
+                      disabled={!teacherReminderEnabled}
                       onClick={() => {
                         setTeacherLeadMinutes(m);
-                        teacherForm.setValue("teacher_reminder_lead_minutes", m, {
-                          shouldValidate: true,
-                        });
+                        teacherForm.setValue(
+                          "teacher_reminder_lead_minutes",
+                          m,
+                          {
+                            shouldValidate: true,
+                          }
+                        );
                       }}
                       className={
-                        teacherLeadMinutes === m
+                        teacherLeadMinutes === m && teacherReminderEnabled
                           ? "rounded-md bg-[#1E3A8A] px-2.5 py-1 text-xs font-semibold text-white"
-                          : "rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                          : "rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                       }
                     >
                       {formatDurationMinutes(m)}
                     </button>
                   ))}
                 </div>
-                <FieldError
-                  message={
-                    teacherForm.formState.errors.teacher_reminder_lead_minutes
-                      ?.message
-                  }
-                />
-                <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                  Equivale a: {formatMinutesWithHours(teacherLeadMinutes)} antes
-                  de empezar la clase.
-                </p>
+                {!teacherReminderEnabled ? (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Activá el recordatorio previo para configurar con cuánta
+                    antelación recibirlo.
+                  </p>
+                ) : (
+                  <>
+                    <FieldError
+                      message={
+                        teacherForm.formState.errors
+                          .teacher_reminder_lead_minutes?.message
+                      }
+                    />
+                    {!teacherForm.formState.errors
+                      .teacher_reminder_lead_minutes ? (
+                      <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                        = {formatDurationClean(teacherLeadMinutes)} antes de
+                        empezar la clase
+                      </p>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
 
@@ -750,9 +928,14 @@ export function ConfigAdminClient({
                   })}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
-                  <option value="strict">Estricta (1 alumno / mismo grupo)</option>
-                  <option value="mixed">Mixta configurable</option>
+                  <option value="strict">Estricta</option>
+                  <option value="mixed">Mixta</option>
                 </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {globalMode === "strict"
+                    ? "1 alumno por turno o mismo grupo y tema."
+                    : "Permite varios alumnos simultáneos."}
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
@@ -784,8 +967,7 @@ export function ConfigAdminClient({
                 )}
                 {globalMode === "strict" ? (
                   <p className="mt-1 text-[11px] text-slate-500">
-                    Fijo en 1 alumno (o mismo grupo/tema). Cambiá a Mixta para
-                    configurar 2 a 20.
+                    Fijo en 1 alumno. Cambiá a Mixta para configurar de 2 a 20.
                   </p>
                 ) : (
                   <FieldError
@@ -798,22 +980,27 @@ export function ConfigAdminClient({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Antelación recordatorio alumno (min)
+                  Antelación de aviso al alumno
                 </label>
-                <input
-                  type="number"
-                  {...globalForm.register("confirmation_lead_minutes", {
-                    validate: (v) =>
-                      validateIntegerRange(v, 15, 1440, "La antelación"),
-                    onChange: (e) =>
-                      setGlobalLeadMinutes(Number(e.target.value)),
-                  })}
-                  className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900 ${inputBorderClass(
-                    Boolean(
-                      globalForm.formState.errors.confirmation_lead_minutes
-                    )
-                  )}`}
-                />
+                <div className="relative mt-1">
+                  <input
+                    type="number"
+                    {...globalForm.register("confirmation_lead_minutes", {
+                      validate: (v) =>
+                        validateIntegerRange(v, 15, 1440, "La antelación"),
+                      onChange: (e) =>
+                        setGlobalLeadMinutes(Number(e.target.value)),
+                    })}
+                    className={`w-full rounded-lg border py-2 pr-12 pl-3 text-sm text-slate-900 ${inputBorderClass(
+                      Boolean(
+                        globalForm.formState.errors.confirmation_lead_minutes
+                      )
+                    )}`}
+                  />
+                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-400">
+                    min
+                  </span>
+                </div>
                 <FieldError
                   message={
                     globalForm.formState.errors.confirmation_lead_minutes
@@ -822,7 +1009,7 @@ export function ConfigAdminClient({
                 />
                 {!globalForm.formState.errors.confirmation_lead_minutes ? (
                   <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                    Equivale a: {formatMinutesWithHours(globalLeadMinutes)}
+                    = {formatDurationClean(globalLeadMinutes)} antes de la clase
                   </p>
                 ) : null}
               </div>
@@ -1017,12 +1204,12 @@ export function ConfigAdminClient({
         title="¿Enviar correos de recordatorio ahora?"
         description={
           confirmBulkReminder?.mode === "custom"
-            ? `Se enviarán correos reales de confirmación a todos los alumnos con clases en los próximos ${formatMinutesWithHours(
+            ? `Se enviarán correos reales de confirmación a todos los alumnos con clases en las próximas ${formatDurationClean(
                 confirmBulkReminder.minutes
               )} que aún no hayan sido notificados.`
-            : `Se enviarán correos reales de confirmación a los alumnos con clases dentro de la ventana configurada (${formatMinutesWithHours(
+            : `Se enviarán correos reales de confirmación a los alumnos con clases dentro de la ventana configurada de ${formatDurationClean(
                 settings.confirmation_lead_minutes
-              )}).`
+              )}.`
         }
         confirmLabel="Sí, enviar correos"
         variant="primary"
